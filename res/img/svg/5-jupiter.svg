@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="j-base" cx="0.48" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#f0d8a0"/>
+      <stop offset="0.4" stop-color="#d8b878"/>
+      <stop offset="1" stop-color="#b08850"/>
+    </radialGradient>
+    <radialGradient id="j-pole" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#c8a868"/>
+      <stop offset="0.6" stop-color="#c0a060"/>
+      <stop offset="1" stop-color="#b89858"/>
+    </radialGradient>
+  </defs>
+  <!-- Jupiter from above: concentric band pattern spiraling into polar region, polar cyclones -->
+  <circle cx="100" cy="100" r="90" fill="url(#j-base)"/>
+  <!-- Concentric bands (zonal jets seen from above appear as rings) -->
+  <circle cx="100" cy="100" r="85" fill="none" stroke="#c49858" stroke-width="5" opacity="0.4"/>
+  <circle cx="100" cy="100" r="78" fill="none" stroke="#e0c080" stroke-width="4" opacity="0.35"/>
+  <circle cx="100" cy="100" r="72" fill="none" stroke="#b08040" stroke-width="5" opacity="0.4"/>
+  <circle cx="100" cy="100" r="65" fill="none" stroke="#dcc088" stroke-width="3.5" opacity="0.35"/>
+  <circle cx="100" cy="100" r="60" fill="none" stroke="#c09050" stroke-width="4.5" opacity="0.4"/>
+  <circle cx="100" cy="100" r="54" fill="none" stroke="#e0c890" stroke-width="3" opacity="0.3"/>
+  <circle cx="100" cy="100" r="48" fill="none" stroke="#b88848" stroke-width="4" opacity="0.4"/>
+  <circle cx="100" cy="100" r="42" fill="none" stroke="#d0b070" stroke-width="3" opacity="0.35"/>
+  <circle cx="100" cy="100" r="36" fill="none" stroke="#c49858" stroke-width="3.5" opacity="0.4"/>
+  <circle cx="100" cy="100" r="30" fill="none" stroke="#dcc088" stroke-width="2.5" opacity="0.3"/>
+  <!-- Polar region (darker, bluish-brown from Juno data) -->
+  <circle cx="100" cy="100" r="25" fill="url(#j-pole)" opacity="0.8"/>
+  <!-- Polar cyclone cluster (Juno discovered octagonal pattern of cyclones at north pole) -->
+  <!-- Central cyclone -->
+  <circle cx="100" cy="100" r="8" fill="#a88848" opacity="0.6"/>
+  <path d="M96,93 Q100,97 104,93" fill="none" stroke="#907838" stroke-width="1.5" opacity="0.7"/>
+  <path d="M93,96 Q97,100 93,104" fill="none" stroke="#907838" stroke-width="1.5" opacity="0.7"/>
+  <path d="M104,96 Q108,100 104,104" fill="none" stroke="#907838" stroke-width="1.5" opacity="0.7"/>
+  <path d="M96,107 Q100,103 104,107" fill="none" stroke="#907838" stroke-width="1.5" opacity="0.7"/>
+  <!-- Ring of 8 surrounding cyclones -->
+  <circle cx="100" cy="82" r="5" fill="#a08040" opacity="0.5"/><path d="M97,79 Q100,82 103,79" fill="none" stroke="#806830" stroke-width="1" opacity="0.6"/>
+  <circle cx="113" cy="85" r="5" fill="#a08040" opacity="0.5"/><path d="M110,82 Q113,85 116,82" fill="none" stroke="#806830" stroke-width="1" opacity="0.6"/>
+  <circle cx="118" cy="100" r="5" fill="#a08040" opacity="0.5"/><path d="M115,97 Q118,100 121,97" fill="none" stroke="#806830" stroke-width="1" opacity="0.6"/>
+  <circle cx="113" cy="115" r="5" fill="#a08040" opacity="0.5"/><path d="M110,112 Q113,115 116,112" fill="none" stroke="#806830" stroke-width="1" opacity="0.6"/>
+  <circle cx="100" cy="118" r="5" fill="#a08040" opacity="0.5"/><path d="M97,115 Q100,118 103,115" fill="none" stroke="#806830" stroke-width="1" opacity="0.6"/>
+  <circle cx="87" cy="115" r="5" fill="#a08040" opacity="0.5"/><path d="M84,112 Q87,115 90,112" fill="none" stroke="#806830" stroke-width="1" opacity="0.6"/>
+  <circle cx="82" cy="100" r="5" fill="#a08040" opacity="0.5"/><path d="M79,97 Q82,100 85,97" fill="none" stroke="#806830" stroke-width="1" opacity="0.6"/>
+  <circle cx="87" cy="85" r="5" fill="#a08040" opacity="0.5"/><path d="M84,82 Q87,85 90,82" fill="none" stroke="#806830" stroke-width="1" opacity="0.6"/>
+  <!-- Spiral streaks in bands -->
+  <path d="M15,85 Q40,78 65,82 Q80,85 85,80" fill="none" stroke="#a07840" stroke-width="1.5" opacity="0.3" stroke-linecap="round"/>
+  <path d="M185,110 Q160,118 135,112 Q118,108 115,115" fill="none" stroke="#a07840" stroke-width="1.5" opacity="0.3" stroke-linecap="round"/>
+  <!-- Storm spots in bands -->
+  <ellipse cx="45" cy="62" rx="6" ry="4" fill="#d0a060" opacity="0.4" transform="rotate(-25,45,62)"/>
+  <ellipse cx="155" cy="135" rx="5" ry="3.5" fill="#c09050" opacity="0.35" transform="rotate(20,155,135)"/>
+</svg>

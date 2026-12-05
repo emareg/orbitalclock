@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Solar System</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #040412; }
+  #svg-container { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #svg-container svg { width: min(100vw, 100vh); height: min(100vw, 100vh); }
+
+  #title-bar {
+    position: fixed;
+    top: 14px;
+    left: 20px; right: 0;
+    text-align: start;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 17px;
+    color: #bbb;
+    letter-spacing: 1px;
+    pointer-events: none;
+    z-index: 50;
+  }
+  #title-sub {
+    font-size: 11px;
+    color: #666;
+    margin-top: 3px;
+    letter-spacing: 0.5px;
+  }
+
+  #clock-panel {
+    position: fixed;
+    bottom: 24px;
+    left: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    z-index: 100;
+    user-select: none;
+  }
+  #clock-display {
+    background: rgba(0,0,0,0.72);
+    border: 1px solid #334;
+    border-radius: 10px;
+    padding: 8px 18px;
+    font-size: 20px;
+    font-weight: 300;
+    color: #eee;
+    letter-spacing: 2px;
+    backdrop-filter: blur(6px);
+    white-space: nowrap;
+  }
+
+  /* Cog button — fades out when mouse is idle */
+  #btn-cfg {
+    background: rgba(0,0,0,0.65);
+    border: 1px solid #334;
+    border-radius: 50%;
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    color: #888;
+    font-size: 18px;
+    backdrop-filter: blur(6px);
+    transition: opacity 0.4s, color 0.2s;
+    flex-shrink: 0;
+    padding: 0;
+  }
+  #btn-cfg:hover { color: #adf; }
+  #btn-cfg.cfg-open { color: #6af; border-color: #6af; }
+  body.ui-idle #btn-cfg { opacity: 0; pointer-events: none; }
+
+  /* Config drawer */
+  #cfg-panel {
+    position: fixed;
+    bottom: 70px;
+    left: 20px;
+    background: rgba(4,4,20,0.90);
+    border: 1px solid #334;
+    border-radius: 12px;
+    padding: 14px 20px 12px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #ccc;
+    font-size: 13px;
+    backdrop-filter: blur(8px);
+    z-index: 99;
+    min-width: 220px;
+  }
+  #cfg-panel.open { display: flex; }
+  .slider-row {
+    display: grid;
+    grid-template-columns: 70px 1fr 42px;
+    align-items: center;
+    gap: 8px;
+  }
+  .slider-row label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+  .slider-row input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: #334;
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  .slider-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    background: #6af;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .slider-row .val { font-size: 12px; color: #aac; text-align: right; }
+  #btn-clock, #btn-truenow, #btn-reset {
+    background: #1a3a5a;
+    border: 1px solid #4af;
+    color: #8cf;
+    border-radius: 6px;
+    padding: 5px 12px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+  }
+  #btn-clock:hover, #btn-truenow:hover, #btn-reset:hover { background: #254a70; }
+  .btn-row {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  @media (max-width: 480px) {
+    #clock-panel { bottom: 10px; }
+    #clock-display { font-size: 16px; padding: 6px 12px; }
+    #cfg-panel { bottom: 56px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="svg-container"></div>
+
+<div id="title-bar">
+  Orbital Clock &mdash; Solar System Time
+  <div id="title-sub" class="js-mode-text">
+    <span id="title-mode-css">1 second = 1 month &middot; Distances on logarithmic scale</span>
+    <span id="title-mode-js" style="display:none">1 hour = 1 year (clock mode) &middot; Distances on logarithmic scale</span>
+  </div>
+</div>
+
+<div id="cfg-panel">
+  <div class="slider-row">
+    <label>Day</label>
+    <input type="range" id="sl-day" min="0" max="6" step="1" value="0"/>
+    <span class="val" id="lbl-day">Mon</span>
+  </div>
+  <div class="slider-row">
+    <label>Hour</label>
+    <input type="range" id="sl-hour" min="0" max="23" step="1" value="0"/>
+    <span class="val" id="lbl-hour">00</span>
+  </div>
+  <div class="slider-row">
+    <label>Min</label>
+    <input type="range" id="sl-min" min="0" max="59" step="1" value="0"/>
+    <span class="val" id="lbl-min">00</span>
+  </div>
+  <div class="slider-row">
+    <label>Log Exp</label>
+    <input type="range" id="sl-exp" min="0" max="15" step="0.1" value="2.0"/>
+    <span class="val" id="lbl-exp">2.0</span>
+  </div>
+  <div class="slider-row">
+    <label>Min px</label>
+    <input type="range" id="sl-offset" min="10" max="120" step="1" value="40"/>
+    <span class="val" id="lbl-offset">40px</span>
+  </div>
+  <div class="slider-row">
+    <label>Font px</label>
+    <input type="range" id="sl-font" min="6" max="20" step="0.5" value="11"/>
+    <span class="val" id="lbl-font">11px</span>
+  </div>
+  <div class="slider-row">
+    <label>Planet</label>
+    <input type="range" id="sl-planet" min="0.2" max="5" step="0.1" value="1"/>
+    <span class="val" id="lbl-planet">1×</span>
+  </div>
+  <div class="btn-row">
+    <button id="btn-clock">Clock</button>
+    <button id="btn-truenow">Now</button>
+    <button id="btn-reset">Reset</button>
+  </div>
+</div>
+
+<div id="clock-panel">
+  <div id="clock-display">Mon 00:00</div>
+  <button id="btn-cfg" title="Settings">⚙️</button>
+</div>
+<script>
+
+  // ── Cog button / idle fade ────────────────────────────────────────────────
+  const btnCfg  = document.getElementById('btn-cfg');
+  const cfgPanel = document.getElementById('cfg-panel');
+  btnCfg.addEventListener('click', () => {
+    const open = cfgPanel.classList.toggle('open');
+    btnCfg.classList.toggle('cfg-open', open);
+  });
+
+  let idleTimer;
+  function resetIdle() {
+    document.body.classList.remove('ui-idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (!cfgPanel.classList.contains('open'))
+        document.body.classList.add('ui-idle');
+    }, 3000);
+  }
+  document.addEventListener('mousemove', resetIdle);
+  document.addEventListener('mousedown', resetIdle);
+  document.addEventListener('touchstart', resetIdle);
+  resetIdle();
+
+  // ── Slider refs
+  const DAYS   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const BASE_EPOCH_YEARS = 8.625; // 2008-08-14 ≈ 8.625yr from J2000
+
+  const slDay  = document.getElementById('sl-day');
+  const slHour = document.getElementById('sl-hour');
+  const slMin  = document.getElementById('sl-min');
+  const lblDay   = document.getElementById('lbl-day');
+  const lblHour  = document.getElementById('lbl-hour');
+  const lblMin   = document.getElementById('lbl-min');
+  const display  = document.getElementById('clock-display');
+  const slExp    = document.getElementById('sl-exp');
+  const slOffset = document.getElementById('sl-offset');
+  const slFont   = document.getElementById('sl-font');
+  const slPlanet = document.getElementById('sl-planet');
+  const lblExp   = document.getElementById('lbl-exp');
+  const lblOffset= document.getElementById('lbl-offset');
+  const lblFont  = document.getElementById('lbl-font');
+  const lblPlanet= document.getElementById('lbl-planet');
+
+  // ── Preference persistence ─────────────────────────────────────────────────
+  var PREFS_KEY = 'solarsys-prefs';
+  var PREF_DEFAULTS = { px_min: 40, exponent: 2.0, fontSize: 11, planetScale: 1 };
+
+  function loadPrefs() {
+    try {
+      var raw = localStorage.getItem(PREFS_KEY);
+      if (!raw) return Object.assign({}, PREF_DEFAULTS);
+      var p = JSON.parse(raw);
+      return {
+        px_min:      typeof p.px_min      === 'number' ? p.px_min      : PREF_DEFAULTS.px_min,
+        exponent:    typeof p.exponent    === 'number' ? p.exponent    : PREF_DEFAULTS.exponent,
+        fontSize:    typeof p.fontSize    === 'number' ? p.fontSize    : PREF_DEFAULTS.fontSize,
+        planetScale: typeof p.planetScale === 'number' ? p.planetScale : PREF_DEFAULTS.planetScale,
+      };
+    } catch(e) { return Object.assign({}, PREF_DEFAULTS); }
+  }
+
+  function savePrefs(px_min, exponent, fontSize, planetScale) {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(
+        { px_min: px_min, exponent: exponent, fontSize: fontSize, planetScale: planetScale }
+      ));
+    } catch(e) {}
+  }
+
+  function applyPrefsToSliders(prefs) {
+    slOffset.value = prefs.px_min;
+    slExp.value    = prefs.exponent;
+    slFont.value   = prefs.fontSize;
+    slPlanet.value = prefs.planetScale;
+  }
+
+  // ── Orbit scale data: eccentricity fractions (scale-invariant) ────────────
+  // MUST be declared before the fetch/IIFE so it's initialised when applyToSvg runs.
+  const ORBIT_DATA = [
+    { cls:'mercury', au: 0.387,  cx_f:-0.04531, cy_f:-0.20000 },
+    { cls:'venus',   au: 0.723,  cx_f: 0.00421, cy_f:-0.00526 },
+    { cls:'earth',   au: 1.000,  cx_f: 0.00348, cy_f:-0.01652 },
+    { cls:'mars',    au: 1.524,  cx_f:-0.08571, cy_f: 0.03810  },
+    { cls:'jupiter', au: 5.203,  cx_f:-0.04695, cy_f:-0.01260 },
+    { cls:'saturn',  au: 9.537,  cx_f: 0.00213, cy_f:-0.05396 },
+    { cls:'uranus',  au:19.191,  cx_f: 0.04657, cy_f:-0.00735 },
+    { cls:'neptune', au:30.070,  cx_f:-0.00609, cy_f:-0.00609 },
+  ];
+
+  // Mercury-anchored log scale:
+  //   r = px_min + (px_max-px_min) × [ln(1+k·au)-ln(1+k·HG)] / [ln(1+k·NEP)-ln(1+k·HG)]
+  // px_min → Mercury radius, px_max → Neptune radius (460px)
+  function updateOrbitScale(svgEl, px_min, px_max, exponent) {
+    const HG = 0.387, MAX_AU = 30.07;
+    const logPx = au => {
+      if (exponent <= 0) return px_min + (px_max - px_min) * (au - HG) / (MAX_AU - HG);
+      const L  = x => Math.log(1 + exponent * x);
+      return px_min + (px_max - px_min) * (L(au) - L(HG)) / (L(MAX_AU) - L(HG));
+    };
+    const rd = v => Math.round(v * 10) / 10;
+    const ocs = svgEl.querySelectorAll('.orbit-circle');
+
+    ORBIT_DATA.forEach((p, i) => {
+      const r = rd(logPx(p.au)), cx = rd(p.cx_f * r), cy = rd(p.cy_f * r);
+      const oc = ocs[i];
+      if (oc) { oc.setAttribute('r', r); oc.setAttribute('cx', cx); oc.setAttribute('cy', cy); }
+
+      const rotG = svgEl.querySelector(`.${p.cls}-rot:not(.clock-hand)`);
+      if (!rotG) return;
+      rotG.parentElement.setAttribute('transform', `translate(${cx},${cy})`);
+
+      const trail = rotG.querySelector('circle');
+      if (trail) {
+        trail.setAttribute('r', r);
+        const arc = rd(2 * Math.PI * r * 0.2), gap = rd(2 * Math.PI * r * 0.8);
+        trail.setAttribute('stroke-dasharray', `${arc} ${gap}`);
+        trail.setAttribute('stroke-dashoffset', arc);
+      }
+      const pg = rotG.querySelector('.planet-group');
+      if (pg) pg.setAttribute('transform', `translate(${r},0)`);
+    });
+
+    // Update pivot translates for clock hands and dial rings
+    [{ sel:'.clock-hand.earth-rot',   cls:'earth'   },
+     { sel:'.clock-hand.jupiter-rot', cls:'jupiter' },
+     { sel:'.hour-dial-rot',          cls:'jupiter' },
+     { sel:'.week-dial-rot',          cls:'neptune' }]
+    .forEach(({ sel, cls }) => {
+      const el = svgEl.querySelector(sel); if (!el) return;
+      const d = ORBIT_DATA.find(p => p.cls === cls);
+      const r = rd(logPx(d.au)), cx = rd(d.cx_f * r), cy = rd(d.cy_f * r);
+      el.parentElement.setAttribute('transform', `translate(${cx},${cy})`);
+    });
+
+    // Scale clock-symbol groups to follow their orbit radius.
+    // origR = radius at which SVG coordinates were authored (k=2.0, px_min=40).
+    [{ id:'hour-symbols', cls:'jupiter', origR:260.8 },
+     { id:'week-symbols', cls:'neptune', origR:460   },
+     { id:'min-symbols',  cls:'earth',   origR:102.4 }]
+    .forEach(({ id, cls, origR }) => {
+      const el = svgEl.querySelector('#' + id); if (!el) return;
+      const d = ORBIT_DATA.find(p => p.cls === cls);
+      const s = Math.round(logPx(d.au) / origR * 1000) / 1000;
+      el.setAttribute('transform', `scale(${s})`);
+    });
+
+    // Regenerate log scale bar
+    const bar = svgEl.querySelector('#log-scale-bar'); if (!bar) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    bar.innerHTML = '';
+    const maxR = rd(logPx(MAX_AU));
+    const mk = (tag, attrs) => {
+      const el = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      return el;
+    };
+    bar.appendChild(mk('line', {x1:0,y1:0,x2:maxR,y2:0,stroke:'#555','stroke-width':1}));
+    [[0,'\u2609',true],[0.387,null,false],[1,'1 AU',true],[5,'5',true],
+     [10,'10',true],[20,'20',false],[30.07,'30',true]].forEach(([au, label, major]) => {
+      const xp = au === 0 ? 0 : rd(logPx(au));
+      bar.appendChild(mk('line', {x1:xp, y1:major?-5:-3, x2:xp, y2:major?5:3,
+        stroke:major?'#666':'#555', 'stroke-width':major?1:0.6}));
+      if (label) {
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', xp); t.setAttribute('y', 16);
+        t.setAttribute('class', 'scale-text'); t.textContent = label;
+        bar.appendChild(t);
+      }
+    });
+    const ttl = document.createElementNS(NS, 'text');
+    ttl.setAttribute('x', 0); ttl.setAttribute('y', 34);
+    ttl.setAttribute('class', 'scale-title');
+    ttl.textContent = 'Distance from Sun (AU)';
+    bar.appendChild(ttl);
+  }
+
+  let inlineSvg = null;
+
+  // Restore persisted preferences before first render
+  applyPrefsToSliders(loadPrefs());
+
+  // Fetch SVG text and inject it inline so we have direct DOM access
+  fetch('solar-system.svg')
+    .then(r => r.text())
+    .then(txt => {
+      const container = document.getElementById('svg-container');
+      container.innerHTML = txt;
+      inlineSvg = container.querySelector('svg');
+      // Run the SVG's own init script context doesn't carry over with innerHTML,
+      // so we manually activate clock mode here, then apply sliders.
+      applyToSvg();
+    });
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function applyToSvg() {
+    if (!inlineSvg) return;
+    const svg = inlineSvg;
+    const day      = parseInt(slDay.value);
+    const hour     = parseInt(slHour.value);
+    const min      = parseInt(slMin.value);
+    const exp      = parseFloat(slExp.value);
+    const offset_px = parseInt(slOffset.value);
+
+    // offset in years: base epoch + day×24yr + hour×1yr + min÷60yr
+    const offset = BASE_EPOCH_YEARS + day * 24 + hour + min / 60;
+    svg.classList.add('js-active');
+    svg.style.setProperty('--t', '3600');
+    svg.style.setProperty('--offset', offset.toString());
+
+    // CSS animation-delay is only evaluated at animation start, so changing
+    // --offset has no effect on running animations. Force a full restart by
+    // briefly setting animation-name:none, then removing it.
+    let ovr = document.getElementById('js-anim-override');
+    if (!ovr) {
+      ovr = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+      ovr.id = 'js-anim-override';
+      svg.appendChild(ovr);
+    }
+    ovr.textContent = '* { animation-name: none !important; }';
+    svg.getBoundingClientRect(); // force style recalc / reflow
+    ovr.textContent = '';        // remove → all animations restart with updated --offset
+
+    const fontSize = parseFloat(slFont.value);
+    const planetScale = parseFloat(slPlanet.value);
+    svg.style.setProperty('--clock-font-size', fontSize + 'px');
+    svg.style.setProperty('--planet-scale', planetScale);
+    updateOrbitScale(svg, offset_px, 460, exp);
+    savePrefs(offset_px, exp, fontSize, planetScale);
+
+    // Toggle subtitle
+    const subCss = document.getElementById('title-mode-css');
+    const subJs  = document.getElementById('title-mode-js');
+    if (subCss) subCss.style.display = 'none';
+    if (subJs)  subJs.style.display  = 'inline';
+
+    // Update labels
+    lblDay.textContent    = DAYS[day];
+    lblHour.textContent   = pad(hour);
+    lblMin.textContent    = pad(min);
+    lblExp.textContent    = exp.toFixed(1);
+    lblOffset.textContent = offset_px + 'px';
+    lblFont.textContent   = fontSize + 'px';
+    lblPlanet.textContent = planetScale + '×';
+    display.textContent   = DAYS[day] + ' ' + pad(hour) + ':' + pad(min);
+  }
+
+  [slDay, slHour, slMin, slExp, slOffset, slFont, slPlanet].forEach(s => s.addEventListener('input', applyToSvg));
+
+  document.getElementById('btn-clock').addEventListener('click', function() {
+    const now  = new Date();
+    // JS getDay(): 0=Sun,1=Mon,...,6=Sat → remap to Mon=0..Sun=6
+    const jsDay = now.getDay();
+    const day   = jsDay === 0 ? 6 : jsDay - 1;
+    slDay.value  = day;
+    slHour.value = now.getHours();
+    slMin.value  = now.getMinutes();
+    applyToSvg();
+  });
+
+  // True "Now": set planets to actual current positions using real years-since-J2000
+  document.getElementById('btn-truenow').addEventListener('click', function() {
+    if (!inlineSvg) return;
+    const svg = inlineSvg;
+    const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
+    const MS_PER_YEAR = 365.25 * 24 * 3600 * 1000;
+    const yearsNow = (Date.now() - J2000_MS) / MS_PER_YEAR;
+    // t = seconds per real year → animation moves at real-time speed (nearly frozen)
+    const T_REALTIME = 31557600;
+
+    svg.classList.add('js-active');
+    svg.style.setProperty('--t', T_REALTIME.toString());
+    svg.style.setProperty('--offset', yearsNow.toString());
+
+    // Force animation restart
+    let ovr = document.getElementById('js-anim-override');
+    if (!ovr) {
+      ovr = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+      ovr.id = 'js-anim-override';
+      svg.appendChild(ovr);
+    }
+    ovr.textContent = '* { animation-name: none !important; }';
+    svg.getBoundingClientRect();
+    ovr.textContent = '';
+
+    const fontSize = parseFloat(slFont.value);
+    svg.style.setProperty('--clock-font-size', fontSize + 'px');
+    svg.style.setProperty('--planet-scale', parseFloat(slPlanet.value));
+    updateOrbitScale(svg, parseInt(slOffset.value), 460, parseFloat(slExp.value));
+
+    const subCss = document.getElementById('title-mode-css');
+    const subJs  = document.getElementById('title-mode-js');
+    if (subCss) subCss.style.display = 'none';
+    if (subJs)  subJs.style.display  = 'inline';
+
+    display.textContent = 'Now • ' + new Date().toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', function() {
+    slOffset.value = PREF_DEFAULTS.px_min;
+    slExp.value    = PREF_DEFAULTS.exponent;
+    slFont.value   = PREF_DEFAULTS.fontSize;
+    slPlanet.value = PREF_DEFAULTS.planetScale;
+    try { localStorage.removeItem(PREFS_KEY); } catch(e) {}
+    applyToSvg();
+  });
+
+  // Set to current time on load
+  (function() {
+    const now   = new Date();
+    const jsDay = now.getDay();
+    slDay.value  = jsDay === 0 ? 6 : jsDay - 1;
+    slHour.value = now.getHours();
+    slMin.value  = now.getMinutes();
+    applyToSvg();
+  })();
+</script>
+</body>
+</html>

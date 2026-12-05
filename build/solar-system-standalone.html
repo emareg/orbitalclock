@@ -1,0 +1,1090 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbital Clock (standalone)</title>
+<style>
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #040412; }
+  #svg-container { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #svg-container svg { width: min(100vw, 100vh); height: min(100vw, 100vh); }
+
+  #title-bar {
+    position: fixed;
+    top: 14px;
+    left: 20px; right: 0;
+    text-align: start;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 17px;
+    color: #bbb;
+    letter-spacing: 1px;
+    pointer-events: none;
+    z-index: 50;
+  }
+  #title-sub {
+    font-size: 11px;
+    color: #666;
+    margin-top: 3px;
+    letter-spacing: 0.5px;
+  }
+
+  #clock-panel {
+    position: fixed;
+    bottom: 24px;
+    left: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    z-index: 100;
+    user-select: none;
+  }
+  #clock-display {
+    background: rgba(0,0,0,0.72);
+    border: 1px solid #334;
+    border-radius: 10px;
+    padding: 8px 18px;
+    font-size: 20px;
+    font-weight: 300;
+    color: #eee;
+    letter-spacing: 2px;
+    backdrop-filter: blur(6px);
+    white-space: nowrap;
+  }
+
+  /* Cog button — fades out when mouse is idle */
+  #btn-cfg {
+    background: rgba(0,0,0,0.65);
+    border: 1px solid #334;
+    border-radius: 50%;
+    width: 36px; height: 36px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    color: #888;
+    font-size: 18px;
+    backdrop-filter: blur(6px);
+    transition: opacity 0.4s, color 0.2s;
+    flex-shrink: 0;
+    padding: 0;
+  }
+  #btn-cfg:hover { color: #adf; }
+  #btn-cfg.cfg-open { color: #6af; border-color: #6af; }
+  body.ui-idle #btn-cfg { opacity: 0; pointer-events: none; }
+
+  /* Config drawer */
+  #cfg-panel {
+    position: fixed;
+    bottom: 70px;
+    left: 20px;
+    background: rgba(4,4,20,0.90);
+    border: 1px solid #334;
+    border-radius: 12px;
+    padding: 14px 20px 12px;
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #ccc;
+    font-size: 13px;
+    backdrop-filter: blur(8px);
+    z-index: 99;
+    min-width: 220px;
+  }
+  #cfg-panel.open { display: flex; }
+  .slider-row {
+    display: grid;
+    grid-template-columns: 70px 1fr 42px;
+    align-items: center;
+    gap: 8px;
+  }
+  .slider-row label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+  .slider-row input[type=range] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: #334;
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  .slider-row input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    background: #6af;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+  .slider-row .val { font-size: 12px; color: #aac; text-align: right; }
+  #btn-clock, #btn-truenow, #btn-reset {
+    background: #1a3a5a;
+    border: 1px solid #4af;
+    color: #8cf;
+    border-radius: 6px;
+    padding: 5px 12px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: inherit;
+  }
+  #btn-clock:hover, #btn-truenow:hover, #btn-reset:hover { background: #254a70; }
+  .btn-row {
+    display: flex;
+    flex-direction: row;
+    gap: 6px;
+    margin-top: 2px;
+  }
+  @media (max-width: 480px) {
+    #clock-panel { bottom: 10px; }
+    #clock-display { font-size: 16px; padding: 6px 12px; }
+    #cfg-panel { bottom: 56px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="svg-container"></div>
+
+<div id="title-bar">
+  Orbital Clock &mdash; Solar System Time
+  <div id="title-sub" class="js-mode-text">
+    <span id="title-mode-css">1 second = 1 month &middot; Distances on logarithmic scale</span>
+    <span id="title-mode-js" style="display:none">1 hour = 1 year (clock mode) &middot; Distances on logarithmic scale</span>
+  </div>
+</div>
+
+<div id="cfg-panel">
+  <div class="slider-row">
+    <label>Day</label>
+    <input type="range" id="sl-day" min="0" max="6" step="1" value="0"/>
+    <span class="val" id="lbl-day">Mon</span>
+  </div>
+  <div class="slider-row">
+    <label>Hour</label>
+    <input type="range" id="sl-hour" min="0" max="23" step="1" value="0"/>
+    <span class="val" id="lbl-hour">00</span>
+  </div>
+  <div class="slider-row">
+    <label>Min</label>
+    <input type="range" id="sl-min" min="0" max="59" step="1" value="0"/>
+    <span class="val" id="lbl-min">00</span>
+  </div>
+  <div class="slider-row">
+    <label>Log Exp</label>
+    <input type="range" id="sl-exp" min="0" max="15" step="0.1" value="2.0"/>
+    <span class="val" id="lbl-exp">2.0</span>
+  </div>
+  <div class="slider-row">
+    <label>Min px</label>
+    <input type="range" id="sl-offset" min="10" max="120" step="1" value="40"/>
+    <span class="val" id="lbl-offset">40px</span>
+  </div>
+  <div class="slider-row">
+    <label>Font px</label>
+    <input type="range" id="sl-font" min="6" max="20" step="0.5" value="11"/>
+    <span class="val" id="lbl-font">11px</span>
+  </div>
+  <div class="slider-row">
+    <label>Planet</label>
+    <input type="range" id="sl-planet" min="0.2" max="5" step="0.1" value="1"/>
+    <span class="val" id="lbl-planet">1×</span>
+  </div>
+  <div class="btn-row">
+    <button id="btn-clock">Clock</button>
+    <button id="btn-truenow">Now</button>
+    <button id="btn-reset">Reset</button>
+  </div>
+</div>
+
+<div id="clock-panel">
+  <div id="clock-display">Mon 00:00</div>
+  <button id="btn-cfg" title="Settings">⚙️</button>
+</div>
+<script>
+
+  // ── Cog button / idle fade ────────────────────────────────────────────────
+  const btnCfg  = document.getElementById('btn-cfg');
+  const cfgPanel = document.getElementById('cfg-panel');
+  btnCfg.addEventListener('click', () => {
+    const open = cfgPanel.classList.toggle('open');
+    btnCfg.classList.toggle('cfg-open', open);
+  });
+
+  let idleTimer;
+  function resetIdle() {
+    document.body.classList.remove('ui-idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (!cfgPanel.classList.contains('open'))
+        document.body.classList.add('ui-idle');
+    }, 3000);
+  }
+  document.addEventListener('mousemove', resetIdle);
+  document.addEventListener('mousedown', resetIdle);
+  document.addEventListener('touchstart', resetIdle);
+  resetIdle();
+
+  // ── Slider refs
+  const DAYS   = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const BASE_EPOCH_YEARS = 8.625; // 2008-08-14 ≈ 8.625yr from J2000
+
+  const slDay  = document.getElementById('sl-day');
+  const slHour = document.getElementById('sl-hour');
+  const slMin  = document.getElementById('sl-min');
+  const lblDay   = document.getElementById('lbl-day');
+  const lblHour  = document.getElementById('lbl-hour');
+  const lblMin   = document.getElementById('lbl-min');
+  const display  = document.getElementById('clock-display');
+  const slExp    = document.getElementById('sl-exp');
+  const slOffset = document.getElementById('sl-offset');
+  const slFont   = document.getElementById('sl-font');
+  const slPlanet = document.getElementById('sl-planet');
+  const lblExp   = document.getElementById('lbl-exp');
+  const lblOffset= document.getElementById('lbl-offset');
+  const lblFont  = document.getElementById('lbl-font');
+  const lblPlanet= document.getElementById('lbl-planet');
+
+  // ── Preference persistence ─────────────────────────────────────────────────
+  var PREFS_KEY = 'solarsys-prefs';
+  var PREF_DEFAULTS = { px_min: 40, exponent: 2.0, fontSize: 11, planetScale: 1 };
+
+  function loadPrefs() {
+    try {
+      var raw = localStorage.getItem(PREFS_KEY);
+      if (!raw) return Object.assign({}, PREF_DEFAULTS);
+      var p = JSON.parse(raw);
+      return {
+        px_min:      typeof p.px_min      === 'number' ? p.px_min      : PREF_DEFAULTS.px_min,
+        exponent:    typeof p.exponent    === 'number' ? p.exponent    : PREF_DEFAULTS.exponent,
+        fontSize:    typeof p.fontSize    === 'number' ? p.fontSize    : PREF_DEFAULTS.fontSize,
+        planetScale: typeof p.planetScale === 'number' ? p.planetScale : PREF_DEFAULTS.planetScale,
+      };
+    } catch(e) { return Object.assign({}, PREF_DEFAULTS); }
+  }
+
+  function savePrefs(px_min, exponent, fontSize, planetScale) {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(
+        { px_min: px_min, exponent: exponent, fontSize: fontSize, planetScale: planetScale }
+      ));
+    } catch(e) {}
+  }
+
+  function applyPrefsToSliders(prefs) {
+    slOffset.value = prefs.px_min;
+    slExp.value    = prefs.exponent;
+    slFont.value   = prefs.fontSize;
+    slPlanet.value = prefs.planetScale;
+  }
+
+  // ── Orbit scale data: eccentricity fractions (scale-invariant) ────────────
+  // MUST be declared before the fetch/IIFE so it's initialised when applyToSvg runs.
+  const ORBIT_DATA = [
+    { cls:'mercury', au: 0.387,  cx_f:-0.04531, cy_f:-0.20000 },
+    { cls:'venus',   au: 0.723,  cx_f: 0.00421, cy_f:-0.00526 },
+    { cls:'earth',   au: 1.000,  cx_f: 0.00348, cy_f:-0.01652 },
+    { cls:'mars',    au: 1.524,  cx_f:-0.08571, cy_f: 0.03810  },
+    { cls:'jupiter', au: 5.203,  cx_f:-0.04695, cy_f:-0.01260 },
+    { cls:'saturn',  au: 9.537,  cx_f: 0.00213, cy_f:-0.05396 },
+    { cls:'uranus',  au:19.191,  cx_f: 0.04657, cy_f:-0.00735 },
+    { cls:'neptune', au:30.070,  cx_f:-0.00609, cy_f:-0.00609 },
+  ];
+
+  // Mercury-anchored log scale:
+  //   r = px_min + (px_max-px_min) × [ln(1+k·au)-ln(1+k·HG)] / [ln(1+k·NEP)-ln(1+k·HG)]
+  // px_min → Mercury radius, px_max → Neptune radius (460px)
+  function updateOrbitScale(svgEl, px_min, px_max, exponent) {
+    const HG = 0.387, MAX_AU = 30.07;
+    const logPx = au => {
+      if (exponent <= 0) return px_min + (px_max - px_min) * (au - HG) / (MAX_AU - HG);
+      const L  = x => Math.log(1 + exponent * x);
+      return px_min + (px_max - px_min) * (L(au) - L(HG)) / (L(MAX_AU) - L(HG));
+    };
+    const rd = v => Math.round(v * 10) / 10;
+    const ocs = svgEl.querySelectorAll('.orbit-circle');
+
+    ORBIT_DATA.forEach((p, i) => {
+      const r = rd(logPx(p.au)), cx = rd(p.cx_f * r), cy = rd(p.cy_f * r);
+      const oc = ocs[i];
+      if (oc) { oc.setAttribute('r', r); oc.setAttribute('cx', cx); oc.setAttribute('cy', cy); }
+
+      const rotG = svgEl.querySelector(`.${p.cls}-rot:not(.clock-hand)`);
+      if (!rotG) return;
+      rotG.parentElement.setAttribute('transform', `translate(${cx},${cy})`);
+
+      const trail = rotG.querySelector('circle');
+      if (trail) {
+        trail.setAttribute('r', r);
+        const arc = rd(2 * Math.PI * r * 0.2), gap = rd(2 * Math.PI * r * 0.8);
+        trail.setAttribute('stroke-dasharray', `${arc} ${gap}`);
+        trail.setAttribute('stroke-dashoffset', arc);
+      }
+      const pg = rotG.querySelector('.planet-group');
+      if (pg) pg.setAttribute('transform', `translate(${r},0)`);
+    });
+
+    // Update pivot translates for clock hands and dial rings
+    [{ sel:'.clock-hand.earth-rot',   cls:'earth'   },
+     { sel:'.clock-hand.jupiter-rot', cls:'jupiter' },
+     { sel:'.hour-dial-rot',          cls:'jupiter' },
+     { sel:'.week-dial-rot',          cls:'neptune' }]
+    .forEach(({ sel, cls }) => {
+      const el = svgEl.querySelector(sel); if (!el) return;
+      const d = ORBIT_DATA.find(p => p.cls === cls);
+      const r = rd(logPx(d.au)), cx = rd(d.cx_f * r), cy = rd(d.cy_f * r);
+      el.parentElement.setAttribute('transform', `translate(${cx},${cy})`);
+    });
+
+    // Scale clock-symbol groups to follow their orbit radius.
+    // origR = radius at which SVG coordinates were authored (k=2.0, px_min=40).
+    [{ id:'hour-symbols', cls:'jupiter', origR:260.8 },
+     { id:'week-symbols', cls:'neptune', origR:460   },
+     { id:'min-symbols',  cls:'earth',   origR:102.4 }]
+    .forEach(({ id, cls, origR }) => {
+      const el = svgEl.querySelector('#' + id); if (!el) return;
+      const d = ORBIT_DATA.find(p => p.cls === cls);
+      const s = Math.round(logPx(d.au) / origR * 1000) / 1000;
+      el.setAttribute('transform', `scale(${s})`);
+    });
+
+    // Regenerate log scale bar
+    const bar = svgEl.querySelector('#log-scale-bar'); if (!bar) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    bar.innerHTML = '';
+    const maxR = rd(logPx(MAX_AU));
+    const mk = (tag, attrs) => {
+      const el = document.createElementNS(NS, tag);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      return el;
+    };
+    bar.appendChild(mk('line', {x1:0,y1:0,x2:maxR,y2:0,stroke:'#555','stroke-width':1}));
+    [[0,'\u2609',true],[0.387,null,false],[1,'1 AU',true],[5,'5',true],
+     [10,'10',true],[20,'20',false],[30.07,'30',true]].forEach(([au, label, major]) => {
+      const xp = au === 0 ? 0 : rd(logPx(au));
+      bar.appendChild(mk('line', {x1:xp, y1:major?-5:-3, x2:xp, y2:major?5:3,
+        stroke:major?'#666':'#555', 'stroke-width':major?1:0.6}));
+      if (label) {
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', xp); t.setAttribute('y', 16);
+        t.setAttribute('class', 'scale-text'); t.textContent = label;
+        bar.appendChild(t);
+      }
+    });
+    const ttl = document.createElementNS(NS, 'text');
+    ttl.setAttribute('x', 0); ttl.setAttribute('y', 34);
+    ttl.setAttribute('class', 'scale-title');
+    ttl.textContent = 'Distance from Sun (AU)';
+    bar.appendChild(ttl);
+  }
+
+  let inlineSvg = null;
+
+  // Restore persisted preferences before first render
+  applyPrefsToSliders(loadPrefs());
+
+  const INLINE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 960" width="960" height="960">
+  <defs>
+    <radialGradient id="sun-grad" cx="0.5" cy="0.5" r="0.759" gradientTransform="matrix(0.78,-0.626,0.626,0.78,-0.203,0.423)" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#f7df5d"/>
+      <stop offset="1" stop-color="#ffb715"/>
+    </radialGradient>
+    <radialGradient id="bg-grad" cx="480" cy="480" r="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0c1035"/>
+      <stop offset="0.6" stop-color="#080820"/>
+      <stop offset="1" stop-color="#040412"/>
+    </radialGradient>
+    <filter id="sun-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" />
+    </filter>
+    <filter id="star-blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="0.6" />
+    </filter>
+    <!-- Planet shadow: sun is always at -x in local coords, so darken the +x half -->
+    <linearGradient id="planet-shadow" gradientUnits="objectBoundingBox" x1="0" y1="0.5" x2="1" y2="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0"/>
+      <stop offset="0.1" stop-color="#000" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#000" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.8"/>
+    </linearGradient>
+    <!-- Saturn ring clipping: top half = behind planet, bottom half = in front -->
+    <clipPath id="saturn-ring-back"><rect x="-18" y="-17" width="36" height="17"/></clipPath>
+    <clipPath id="saturn-ring-front"><rect x="-18" y="0"   width="36" height="17"/></clipPath>
+    <!-- Trail gradients: fade from planet color (at planet) to transparent (tail end) -->
+    <!-- Gradient oriented for ~20% arc trailing CCW from 3-o'clock position -->
+    <linearGradient id="trail-mercury" gradientUnits="userSpaceOnUse" x1="64" y1="0" x2="20" y2="-61">
+      <stop offset="0" stop-color="#7886b5" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#7886b5" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-venus" gradientUnits="userSpaceOnUse" x1="95" y1="0" x2="29" y2="-90">
+      <stop offset="0" stop-color="#f5871e" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#f5871e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-earth" gradientUnits="userSpaceOnUse" x1="115" y1="0" x2="36" y2="-109">
+      <stop offset="0" stop-color="#87dcff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#87dcff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-mars" gradientUnits="userSpaceOnUse" x1="147" y1="0" x2="45" y2="-140">
+      <stop offset="0" stop-color="#f04729" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#f04729" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-jupiter" gradientUnits="userSpaceOnUse" x1="262" y1="0" x2="81" y2="-249">
+      <stop offset="0" stop-color="#ccb294" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ccb294" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-saturn" gradientUnits="userSpaceOnUse" x1="328" y1="0" x2="101" y2="-312">
+      <stop offset="0" stop-color="#fdb97e" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#fdb97e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-uranus" gradientUnits="userSpaceOnUse" x1="408" y1="0" x2="126" y2="-388">
+      <stop offset="0" stop-color="#4482c3" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#4482c3" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-neptune" gradientUnits="userSpaceOnUse" x1="460" y1="0" x2="134" y2="-441">
+      <stop offset="0" stop-color="#0093b9" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#0093b9" stop-opacity="0"/>
+    </linearGradient>
+    <style>
+      /* === Animation speed variable ===
+         --t = Earth orbital period in seconds.
+         CSS default: 12  (1 second = 1 month → fast preview 2000–2200)
+         JS override: 3600 (1 hour = 1 year → wall-clock mode)
+         All other periods are ratios of Earth's period.
+      */
+      /* --t  = Earth orbital period in seconds (12 = fast, 3600 = clock)
+         --offset = years elapsed since J2000 to the displayed moment.
+                    CSS default 8.625 = 2008-08-14.
+                    JS sets this to 8.625 + current 12h clock hours.
+         Each planet delay = -(J2000_longitude_fraction × period + offset)  */
+      /* ===================================================================
+         CONFIG VARIABLES — tweak these to change the visual appearance.
+         --orbit-color    : stroke color of orbit circles
+         --orbit-width    : stroke width of orbit circles
+         --planet-scale   : uniform scale multiplier for planet bodies (1 = default)
+         --clock-font-size: font size for clock-dial labels (hours, days)
+         --log-strength   : scale compression.
+                            0   → linear  (inner system visible, outer spread out)
+                            1   → default (matches current SVG orbit positions)
+                            >1  → stronger log compression of outer planets
+                            Formula: x(AU) = 460 × ln(1+AU·s) / ln(1+30.07·s)
+         =================================================================== */
+      svg {
+        --t: 12; --offset: 8.625;
+        --orbit-color:     #333;
+        --orbit-width:     0.5;
+        --planet-scale:    1;
+        --clock-font-size: 11px;
+        --log-strength:    3;
+      }
+
+      .orbit-circle    { stroke: var(--orbit-color); stroke-width: var(--orbit-width); }
+      .planet-body     { transform-box: fill-box; transform-origin: center; transform: scale(var(--planet-scale)); }
+      .clock-symbols text { font-size: var(--clock-font-size); }
+
+      @keyframes timeline-sweep {
+        from { transform: translateX(0); }
+        to   { transform: translateX(920px); }
+      }
+      .timeline-marker {
+        animation: timeline-sweep calc(200 * var(--t) * 1s) linear infinite;
+        animation-delay: calc(-1 * var(--offset) * var(--t) * 1s);
+      }
+
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+      }
+      @keyframes unspin {
+        from { transform: rotate(56.3deg); }
+        to   { transform: rotate(-303.7deg); }
+      }
+      @keyframes spin-reverse {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(-360deg); }
+      }
+
+      /* Planet orbits: delay = -(lon_frac×period + offset) × --t */
+      .mercury-rot { animation: spin calc(0.241 * var(--t) * 1s) linear infinite; animation-delay: calc((-0.1689 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .venus-rot   { animation: spin calc(0.615 * var(--t) * 1s) linear infinite; animation-delay: calc((-0.3109 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .earth-rot   { animation: spin calc(1.0 * var(--t) * 1s) linear infinite;   animation-delay: calc((-0.2791 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .mars-rot    { animation: spin calc(1.881 * var(--t) * 1s) linear infinite; animation-delay: calc((-1.8567 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .jupiter-rot { animation: spin calc(11.86 * var(--t) * 1s) linear infinite; animation-delay: calc((-1.1333 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .saturn-rot  { animation: spin calc(29.46 * var(--t) * 1s) linear infinite; animation-delay: calc((-4.0867 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .uranus-rot  { animation: spin calc(84.01 * var(--t) * 1s) linear infinite; animation-delay: calc((-73.0967 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .neptune-rot { animation: spin calc(164.8 * var(--t) * 1s) linear infinite; animation-delay: calc((-139.5692 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+
+      /* Counter-rotation for labels to stay upright */
+      .mercury-unspin { animation: unspin calc(0.241 * var(--t) * 1s) linear infinite; animation-delay: calc((-0.1689 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .venus-unspin   { animation: unspin calc(0.615 * var(--t) * 1s) linear infinite; animation-delay: calc((-0.3109 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .earth-unspin   { animation: unspin calc(1.0 * var(--t) * 1s) linear infinite;   animation-delay: calc((-0.2791 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .mars-unspin    { animation: unspin calc(1.881 * var(--t) * 1s) linear infinite; animation-delay: calc((-1.8567 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .jupiter-unspin { animation: unspin calc(11.86 * var(--t) * 1s) linear infinite; animation-delay: calc((-1.1333 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .saturn-unspin  { animation: unspin calc(29.46 * var(--t) * 1s) linear infinite; animation-delay: calc((-4.0867 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .uranus-unspin  { animation: unspin calc(84.01 * var(--t) * 1s) linear infinite; animation-delay: calc((-73.0967 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .neptune-unspin { animation: unspin calc(164.8 * var(--t) * 1s) linear infinite; animation-delay: calc((-139.5692 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+
+      /* Moon orbits */
+      .moon-rot     { animation: spin calc(0.07483 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .io-rot       { animation: spin calc(0.00483 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .europa-rot   { animation: spin calc(0.00975 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .ganymede-rot { animation: spin calc(0.01958 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .callisto-rot { animation: spin calc(0.04567 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .titan-rot    { animation: spin calc(0.04367 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .triton-rot   { animation: spin-reverse calc(0.01608 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+
+      /* Planet axial spin (sidereal rotation periods in years) */
+      .mercury-spin { animation: spin calc(0.16055 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .venus-spin   { animation: spin-reverse calc(0.6653 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .earth-spin   { animation: spin calc(0.002730 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .mars-spin    { animation: spin calc(0.002809 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .jupiter-spin { animation: spin calc(0.001132 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .saturn-spin  { animation: spin calc(0.001216 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .uranus-spin  { animation: spin-reverse calc(0.001967 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .neptune-spin { animation: spin calc(0.001838 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+
+      /* Hour dial correction: compensates for Jupiter's 11.86yr ≠ 12yr.
+         Drift = 360° × (12-11.86)/(12×11.86) per 12h ≈ 4.25°/12h.
+         Full correction revolution = 1016.57 years.
+         Phase constant 65.37yr: at offset=8.625, correction only reaches 273.1°;
+         Jupiter sits at 296.2° → gap = 23.15° = 65.37/1016.57 × 360° → add 65.37yr to delay.
+         Expressed in years so it scales with --t and works at any speed. */
+      .hour-dial-rot { animation: spin calc(1016.57 * var(--t) * 1s) linear infinite; animation-delay: calc((-65.37 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+
+      /* Week dial correction: Neptune=164.8yr, ideal=168yr, drift=3.2yr/orbit.
+         Full correction = 164.8×168/3.2 = 8652yr.
+         Phase constant 1277yr: at offset=8.625 Mon (at top, 270°) needs +53.5° to reach
+         Neptune's position (323.5°) → 53.5/360×8652 = 1277yr added to delay. */
+      .week-dial-rot { animation: spin calc(8652 * var(--t) * 1s) linear infinite; animation-delay: calc((-1277 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+
+      /* Visibility: CSS-only mode vs JS clock mode */
+      .clock-symbols { display: none; }
+      .js-only  { display: none; }
+      .css-only { }
+      svg.js-active .clock-symbols { display: block; }
+      svg.js-active .js-only  { display: inline; }
+      svg.js-active .css-only { display: none; }
+
+      /* Clock hands (only in JS mode) */
+      .clock-hand { display: none; }
+      svg.js-active .clock-hand { display: block; }
+
+      .planet-label {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        fill: #aaa;
+        text-anchor: middle;
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+      }
+      .planet-group:hover .planet-label {
+        opacity: 1;
+      }
+      .hover-target {
+        fill: transparent;
+        pointer-events: all;
+      }
+      /* Distance scale: hidden by default, shown on any planet hover */
+      .distance-scale {
+        opacity: 0;
+        transition: opacity 0.3s;
+        pointer-events: none;
+      }
+      svg:has(.planet-group:hover) .distance-scale,
+      svg.planet-hovered .distance-scale {
+        opacity: 1;
+      }
+      .scale-text {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        fill: #888;
+        text-anchor: middle;
+      }
+      .scale-title {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 13px;
+        fill: #aaa;
+        text-anchor: start;
+      }
+    </style>
+  </defs>
+
+  <!-- Background with gradient -->
+  <rect width="960" height="960" fill="url(#bg-grad)"/>
+
+  <!-- ==================== SOLAR SYSTEM  ==================== -->
+  <g transform="translate(480,480) rotate(-56.3)">
+    <!-- Orbit circles (thin gray) -->
+    <circle cx="-1.8" cy="-8.0"   r="40"    fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="0.3"  cy="-0.4"   r="78.1"  fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="0.4"  cy="-1.7"   r="102.4" fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="-11.8" cy="5.3"   r="137.9" fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="-12.2" cy="-3.3"  r="260.8" fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="0.7"  cy="-17.7"  r="327.7" fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="19.0" cy="-3.0"   r="407.8" fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="-2.8" cy="-2.8"   r="460"   fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+
+    <!-- ====== JUPITER ORBIT CLOCK (hours) ====== -->
+    <!-- Dial period = Jupiter year; delay phase-shifted so "12" tracks Jupiter for any offset -->
+    <g transform="translate(-12.2,-3.3)"><g class="hour-dial-rot">
+    <g id="hour-symbols" class="clock-symbols" opacity="0.8">
+      <!-- Clean frame: "12" at top (0,-r), 30° clockwise steps. r_dot=260.8, r_text=275.8 -->
+        <!-- "12" at 270° (top) -->
+        <circle cx="0" cy="-260.8" r="4" fill="white"/>
+        <text x="0" y="-275.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">12</text>
+        <!-- "1" at 300° -->
+        <circle cx="130.4" cy="-225.9" r="2" fill="white"/>
+        <text x="137.9" y="-238.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">1</text>
+        <!-- "2" at 330° -->
+        <circle cx="225.9" cy="-130.4" r="2" fill="white"/>
+        <text x="238.8" y="-137.9" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">2</text>
+        <!-- "3" at 0° -->
+        <circle cx="260.8" cy="0" r="2" fill="white"/>
+        <text x="275.8" y="0" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">3</text>
+        <!-- "4" at 30° -->
+        <circle cx="225.9" cy="130.4" r="2" fill="white"/>
+        <text x="238.8" y="137.9" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">4</text>
+        <!-- "5" at 60° -->
+        <circle cx="130.4" cy="225.9" r="2" fill="white"/>
+        <text x="137.9" y="238.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">5</text>
+        <!-- "6" at 90° -->
+        <circle cx="0" cy="260.8" r="2" fill="white"/>
+        <text x="0" y="275.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">6</text>
+        <!-- "7" at 120° -->
+        <circle cx="-130.4" cy="225.9" r="2" fill="white"/>
+        <text x="-137.9" y="238.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">7</text>
+        <!-- "8" at 150° -->
+        <circle cx="-225.9" cy="130.4" r="2" fill="white"/>
+        <text x="-238.8" y="137.9" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">8</text>
+        <!-- "9" at 180° -->
+        <circle cx="-260.8" cy="0" r="2" fill="white"/>
+        <text x="-275.8" y="0" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">9</text>
+        <!-- "10" at 210° -->
+        <circle cx="-225.9" cy="-130.4" r="2" fill="white"/>
+        <text x="-238.8" y="-137.9" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">10</text>
+        <!-- "11" at 240° -->
+        <circle cx="-130.4" cy="-225.9" r="2" fill="white"/>
+        <text x="-137.9" y="-238.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">11</text>
+    </g>
+    </g></g>
+
+    <!-- ====== NEPTUNE ORBIT CLOCK (days of week) ====== -->
+    <!-- Dial rotates once per 168yr (ideal week), correction period 8652yr -->
+    <!-- Content coords = world + pivot(2.8,2.8), so rotation around origin = rotation around pivot -->
+    <g transform="translate(-2.8,-2.8)"><g class="week-dial-rot">
+    <g id="week-symbols" class="clock-symbols" opacity="0.7">
+      <!-- Clean frame: Mon at top (0,-r), 360°/7 ≈ 51.43° clockwise steps. r_dot=460, r_text=442 -->
+      <!-- Mon: 270° -->
+      <circle cx="0" cy="-460" r="3" fill="white"/>
+      <text x="0" y="-442" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Mon</text>
+      <!-- Tue: 321.43° -->
+      <circle cx="359.6" cy="-286.8" r="2" fill="white"/>
+      <text x="345.6" y="-275.6" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Tue</text>
+      <!-- Wed: 12.86° -->
+      <circle cx="448.5" cy="102.4" r="2" fill="white"/>
+      <text x="430.9" y="98.4" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Wed</text>
+      <!-- Thu: 64.29° -->
+      <circle cx="199.6" cy="414.4" r="2" fill="white"/>
+      <text x="191.8" y="398.2" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Thu</text>
+      <!-- Fri: 115.71° -->
+      <circle cx="-199.6" cy="414.4" r="2" fill="white"/>
+      <text x="-191.8" y="398.2" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Fri</text>
+      <!-- Sat: 167.14° -->
+      <circle cx="-448.5" cy="102.4" r="2" fill="white"/>
+      <text x="-430.9" y="98.4" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Sat</text>
+      <!-- Sun: 218.57° -->
+      <circle cx="-359.6" cy="-286.8" r="2" fill="white"/>
+      <text x="-345.6" y="-275.6" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Sun</text>
+    </g>
+    </g></g>
+
+    <!-- ====== EARTH ORBIT CLOCK (minutes) ====== -->
+    <g id="min-symbols" class="clock-symbols" opacity="0.6">
+      <!-- 5-minute dots ON Earth orbit (r=102.4, centre 0.4,-1.7). Text at r=115.4 -->
+      <circle cx="85.8" cy="-58.3" r="3" fill="#fff"/>
+      <circle cx="102.6" cy="-8.0" r="1.5" fill="white"/>
+      <circle cx="92.1" cy="44.0" r="1.5" fill="white"/>
+      <circle cx="56.9" cy="83.7" r="1.5" fill="white"/>
+      <circle cx="6.7" cy="100.5" r="1.5" fill="white"/>
+      <circle cx="-45.3" cy="90.0" r="1.5" fill="white"/>
+      <circle cx="-85.0" cy="54.8" r="1.5" fill="white"/>
+      <circle cx="-101.8" cy="4.6" r="1.5" fill="white"/>
+      <circle cx="-91.3" cy="-47.4" r="1.5" fill="white"/>
+      <circle cx="-56.1" cy="-87.1" r="1.5" fill="white"/>
+      <circle cx="-5.8" cy="-103.9" r="1.5" fill="white"/>
+      <circle cx="46.1" cy="-93.3" r="1.5" fill="white"/>
+      <!-- Quarter labels (0, 15, 30, 45) at r=115.4 -->
+      <text x="96.6" y="-65.4" transform="rotate(56.3,96.6,-65.4)" font-family="Segoe UI, Arial" font-size="10" fill="#888" text-anchor="middle" dominant-baseline="central">0</text>
+      <text x="64.1" y="94.5" transform="rotate(56.3,64.1,94.5)" font-family="Segoe UI, Arial" font-size="10" fill="#888" text-anchor="middle" dominant-baseline="central">15</text>
+      <text x="-95.8" y="62.0" transform="rotate(56.3,-95.8,62.0)" font-family="Segoe UI, Arial" font-size="10" fill="#888" text-anchor="middle" dominant-baseline="central">30</text>
+      <text x="-63.3" y="-97.9" transform="rotate(56.3,-63.3,-97.9)" font-family="Segoe UI, Arial" font-size="10" fill="#888" text-anchor="middle" dominant-baseline="central">45</text>
+    </g>
+
+    <!-- ====== CLOCK HANDS ====== -->
+    <!-- Earth hand (minute): rotates around Earth orbit center (0.4,-1.7), from r=116 to r=187 -->
+    <g transform="translate(0.4,-1.7)"><g class="clock-hand earth-rot">
+      <line x1="116" y1="0" x2="187" y2="0" stroke="#87dcff" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>
+      <circle cx="187" cy="0" r="2.5" fill="#87dcff" opacity="0.7"/>
+    </g></g>
+    <!-- Jupiter hand (hour): rotates around Jupiter orbit center (-12.2,-3.3), from r=170 to r=219 -->
+    <g transform="translate(-12.2,-3.3)"><g class="clock-hand jupiter-rot">
+      <line x1="170" y1="0" x2="219" y2="0" stroke="#ccb294" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+      <circle cx="219" cy="0" r="3" fill="#ccb294" opacity="0.7"/>
+    </g></g>
+
+    <!-- Sun (80% scale) -->
+    <circle r="16" fill="#ffd800" opacity="0.5" filter="url(#sun-glow)"/>
+    <circle r="11" fill="#ffd800"/>
+    <circle r="9" fill="url(#sun-grad)"/>
+
+    <!-- ====== MERCURY (r=40, e=0.206, offset=-1.8,-8.0) ====== -->
+    <g transform="translate(-1.8,-8.0)"><g class="mercury-rot">
+      <circle r="40" fill="none" stroke="url(#trail-mercury)" stroke-width="2.5" stroke-dasharray="50.3 201.1" stroke-dashoffset="50.3" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(40,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="mercury-spin"><image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+DQogIDxkZWZzPg0KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0ibS1iYXNlIiBjeD0iMC40NSIgY3k9IjAuNDIiIHI9IjAuNTUiPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjYjBhODlhIi8+DQogICAgICA8c3RvcCBvZmZzZXQ9IjAuNiIgc3RvcC1jb2xvcj0iIzhhODI3OSIvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNWE1NTUwIi8+DQogICAgPC9yYWRpYWxHcmFkaWVudD4NCiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9Im0tY3JhdGVyMSIgY3g9IjAuNSIgY3k9IjAuNSIgcj0iMC41Ij4NCiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzZlNjg2MCIvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjciIHN0b3AtY29sb3I9IiM3YTc1NmMiLz4NCiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzkwODg4MCIvPg0KICAgIDwvcmFkaWFsR3JhZGllbnQ+DQogICAgPGZpbHRlciBpZD0ibS1yb3VnaCI+DQogICAgICA8ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC4xNSIgbnVtT2N0YXZlcz0iNiIgc2VlZD0iMyIvPg0KICAgICAgPGZlRGlzcGxhY2VtZW50TWFwIGluPSJTb3VyY2VHcmFwaGljIiBzY2FsZT0iMyIvPg0KICAgIDwvZmlsdGVyPg0KICA8L2RlZnM+DQogIDwhLS0gTWVyY3VyeTogaGVhdmlseSBjcmF0ZXJlZCwgZ3JleS1icm93biwgbm8gYXRtb3NwaGVyZSAtLT4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI5MCIgZmlsbD0idXJsKCNtLWJhc2UpIi8+DQogIDwhLS0gU3VyZmFjZSB0ZXh0dXJlIC0tPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjkwIiBmaWxsPSIjOWE5NDkwIiBvcGFjaXR5PSIwLjMiIGZpbHRlcj0idXJsKCNtLXJvdWdoKSIvPg0KICA8IS0tIENyYXRlcnMgLSB2YXJpb3VzIHNpemVzLCBkYXJrIHJpbW1lZCAtLT4NCiAgPGNpcmNsZSBjeD0iNzIiIGN5PSI2NSIgcj0iMTgiIGZpbGw9InVybCgjbS1jcmF0ZXIxKSIgc3Ryb2tlPSIjNmE2NTYwIiBzdHJva2Utd2lkdGg9IjEuNSIgb3BhY2l0eT0iMC43Ii8+DQogIDxjaXJjbGUgY3g9Ijc1IiBjeT0iNjciIHI9IjE0IiBmaWxsPSIjN2U3ODZmIiBvcGFjaXR5PSIwLjUiLz4NCiAgPGNpcmNsZSBjeD0iMTMwIiBjeT0iODAiIHI9IjEyIiBmaWxsPSJ1cmwoI20tY3JhdGVyMSkiIHN0cm9rZT0iIzZhNjU2MCIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIwLjY1Ii8+DQogIDxjaXJjbGUgY3g9IjEzMiIgY3k9IjgxIiByPSI5IiBmaWxsPSIjODA3YTcwIiBvcGFjaXR5PSIwLjQiLz4NCiAgPGNpcmNsZSBjeD0iOTUiIGN5PSIxMjAiIHI9IjIyIiBmaWxsPSJ1cmwoI20tY3JhdGVyMSkiIHN0cm9rZT0iIzZhNjU2MCIgc3Ryb2tlLXdpZHRoPSIxLjUiIG9wYWNpdHk9IjAuNiIvPg0KICA8Y2lyY2xlIGN4PSI5NyIgY3k9IjEyMiIgcj0iMTciIGZpbGw9IiM4NTdmNzYiIG9wYWNpdHk9IjAuNDUiLz4NCiAgPGNpcmNsZSBjeD0iNTUiIGN5PSIxMTAiIHI9IjgiIGZpbGw9IiM2ZTY4NjAiIHN0cm9rZT0iIzYwNWI1NSIgc3Ryb2tlLXdpZHRoPSIwLjgiIG9wYWNpdHk9IjAuNiIvPg0KICA8Y2lyY2xlIGN4PSIxNDAiIGN5PSIxMzAiIHI9IjEwIiBmaWxsPSJ1cmwoI20tY3JhdGVyMSkiIHN0cm9rZT0iIzZhNjU2MCIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIwLjU1Ii8+DQogIDxjaXJjbGUgY3g9IjExMCIgY3k9IjU1IiByPSI3IiBmaWxsPSIjNzA2YTYyIiBzdHJva2U9IiM2MDViNTUiIHN0cm9rZS13aWR0aD0iMC44IiBvcGFjaXR5PSIwLjYiLz4NCiAgPGNpcmNsZSBjeD0iNzUiIGN5PSIxNDUiIHI9IjkiIGZpbGw9IiM2ZTY4NjAiIG9wYWNpdHk9IjAuNSIvPg0KICA8Y2lyY2xlIGN4PSIxMjAiIGN5PSIxMTAiIHI9IjYiIGZpbGw9IiM2ODYyNjAiIG9wYWNpdHk9IjAuNTUiLz4NCiAgPGNpcmNsZSBjeD0iNjAiIGN5PSI4NSIgcj0iNSIgZmlsbD0iIzcwNmE2MiIgb3BhY2l0eT0iMC41Ii8+DQogIDxjaXJjbGUgY3g9IjE1MCIgY3k9IjEwNSIgcj0iNyIgZmlsbD0iIzZlNjg2MCIgb3BhY2l0eT0iMC40NSIvPg0KICA8IS0tIENhbG9yaXMtbGlrZSBiYXNpbiAtLT4NCiAgPGNpcmNsZSBjeD0iOTUiIGN5PSIxMjAiIHI9IjIwIiBmaWxsPSJub25lIiBzdHJva2U9IiNhMDk4ODgiIHN0cm9rZS13aWR0aD0iMSIgb3BhY2l0eT0iMC40Ii8+DQogIDwhLS0gU3VidGxlIHJheSBwYXR0ZXJucyBmcm9tIGxhcmdlciBjcmF0ZXJzIC0tPg0KICA8bGluZSB4MT0iNzIiIHkxPSI2NSIgeDI9IjUwIiB5Mj0iNDUiIHN0cm9rZT0iI2E4YTA5OCIgc3Ryb2tlLXdpZHRoPSIwLjUiIG9wYWNpdHk9IjAuMjUiLz4NCiAgPGxpbmUgeDE9IjcyIiB5MT0iNjUiIHgyPSI5MCIgeTI9IjQyIiBzdHJva2U9IiNhOGEwOTgiIHN0cm9rZS13aWR0aD0iMC41IiBvcGFjaXR5PSIwLjI1Ii8+DQogIDxsaW5lIHgxPSI3MiIgeTE9IjY1IiB4Mj0iNDgiIHkyPSI3MiIgc3Ryb2tlPSIjYThhMDk4IiBzdHJva2Utd2lkdGg9IjAuNSIgb3BhY2l0eT0iMC4yIi8+DQogIDxsaW5lIHgxPSI5NSIgeTE9IjEyMCIgeDI9IjcwIiB5Mj0iMTUwIiBzdHJva2U9IiNhOGEwOTgiIHN0cm9rZS13aWR0aD0iMC41IiBvcGFjaXR5PSIwLjIiLz4NCiAgPGxpbmUgeDE9Ijk1IiB5MT0iMTIwIiB4Mj0iMTIwIiB5Mj0iMTQ4IiBzdHJva2U9IiNhOGEwOTgiIHN0cm9rZS13aWR0aD0iMC41IiBvcGFjaXR5PSIwLjIiLz4NCjwvc3ZnPg0K" x="-4" y="-4" width="8" height="8"/></g>
+        <circle r="3.6" fill="url(#planet-shadow)"/>
+      </g>
+      <g class="mercury-unspin"><text x="0" y="-12" class="planet-label">Mercury</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== VENUS (r=78.1, e=0.007, offset=0.3,-0.4) ====== -->
+    <g transform="translate(0.3,-0.4)"><g class="venus-rot">
+      <circle r="78.1" fill="none" stroke="url(#trail-venus)" stroke-width="2.5" stroke-dasharray="98.1 392.4" stroke-dashoffset="98.1" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(78.1,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="venus-spin"><image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+DQogIDxkZWZzPg0KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0idi1iYXNlIiBjeD0iMC40OCIgY3k9IjAuNDUiIHI9IjAuNTUiPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjVlNmI4Ii8+DQogICAgICA8c3RvcCBvZmZzZXQ9IjAuNSIgc3RvcC1jb2xvcj0iI2U4Yzg3OCIvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYzRhMDUwIi8+DQogICAgPC9yYWRpYWxHcmFkaWVudD4NCiAgICA8ZmlsdGVyIGlkPSJ2LWNsb3VkcyI+DQogICAgICA8ZmVUdXJidWxlbmNlIHR5cGU9InR1cmJ1bGVuY2UiIGJhc2VGcmVxdWVuY3k9IjAuMDE1IDAuMDYiIG51bU9jdGF2ZXM9IjUiIHNlZWQ9IjciIHJlc3VsdD0idHVyYiIvPg0KICAgICAgPGZlQ29sb3JNYXRyaXggdHlwZT0ic2F0dXJhdGUiIHZhbHVlcz0iMC4zIiBpbj0idHVyYiIgcmVzdWx0PSJkZXNhdCIvPg0KICAgICAgPGZlQ29tcG9zaXRlIGluPSJTb3VyY2VHcmFwaGljIiBpbjI9ImRlc2F0IiBvcGVyYXRvcj0iaW4iLz4NCiAgICA8L2ZpbHRlcj4NCiAgPC9kZWZzPg0KICA8IS0tIFZlbnVzIHRvcCB2aWV3OiB0aGljayBjbG91ZCBjb3ZlciwgWS1zaGFwZWQgVVYgcGF0dGVybiwgbm8gc3VyZmFjZSB2aXNpYmxlIC0tPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjkwIiBmaWxsPSJ1cmwoI3YtYmFzZSkiLz4NCiAgPCEtLSBEZW5zZSBzd2lybGluZyBjbG91ZCBiYW5kcyAtLT4NCiAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjYwIiByeD0iODAiIHJ5PSIxOCIgZmlsbD0iI2YwZDg5MCIgb3BhY2l0eT0iMC41Ii8+DQogIDxlbGxpcHNlIGN4PSIxMDAiIGN5PSI4NSIgcng9Ijg1IiByeT0iMTUiIGZpbGw9IiNlOGM0NzAiIG9wYWNpdHk9IjAuNDUiLz4NCiAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjEwOCIgcng9IjgyIiByeT0iMTYiIGZpbGw9IiNkZGI4NjAiIG9wYWNpdHk9IjAuNCIvPg0KICA8ZWxsaXBzZSBjeD0iMTAwIiBjeT0iMTMyIiByeD0iNzgiIHJ5PSIxNCIgZmlsbD0iI2UwYzA2OCIgb3BhY2l0eT0iMC40NSIvPg0KICA8IS0tIFktc2hhcGVkIGRhcmsgVVYgZmVhdHVyZSAoY2hhcmFjdGVyaXN0aWMgVmVudXMgcGF0dGVybikgLS0+DQogIDxwYXRoIGQ9Ik0xMDAsMzAgUTg1LDcwIDcwLDkwIFE2MCwxMDUgNTUsMTMwIiBmaWxsPSJub25lIiBzdHJva2U9IiNjMGEwNDAiIHN0cm9rZS13aWR0aD0iNiIgb3BhY2l0eT0iMC4zNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQogIDxwYXRoIGQ9Ik0xMDAsMzAgUTExNSw3MCAxMzAsOTAgUTE0MCwxMDUgMTQ1LDEzMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzBhMDQwIiBzdHJva2Utd2lkdGg9IjYiIG9wYWNpdHk9IjAuMzUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KICA8cGF0aCBkPSJNMTAwLDMwIEwxMDAsMTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2MwYTA0MCIgc3Ryb2tlLXdpZHRoPSI1IiBvcGFjaXR5PSIwLjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KICA8IS0tIFBvbGFyIHZvcnRleCAoc291dGggcG9sZSB2aXNpYmxlIGZyb20gdG9wKSDigJQgVmVudXMgaGFzIGEgZG91YmxlLWV5ZSB2b3J0ZXggLS0+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iMTUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2Q0YjA2MCIgc3Ryb2tlLXdpZHRoPSIyIiBvcGFjaXR5PSIwLjUiLz4NCiAgPGVsbGlwc2UgY3g9Ijk1IiBjeT0iOTgiIHJ4PSI1IiByeT0iNiIgZmlsbD0iI2M4YTg0OCIgb3BhY2l0eT0iMC40Ii8+DQogIDxlbGxpcHNlIGN4PSIxMDUiIGN5PSIxMDIiIHJ4PSI1IiByeT0iNiIgZmlsbD0iI2M4YTg0OCIgb3BhY2l0eT0iMC40Ii8+DQogIDwhLS0gU3BpcmFsIGNsb3VkIHN0cmVha3MgLS0+DQogIDxwYXRoIGQ9Ik00MCw3NSBRNjAsNjUgODAsNjggUTEwMCw3MiAxMjAsNjUgUTE0MCw1OCAxNjAsNzAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2YwZGM5MCIgc3Ryb2tlLXdpZHRoPSIzIiBvcGFjaXR5PSIwLjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KICA8cGF0aCBkPSJNMzUsMTAwIFE1NSw5MiA4MCw5NSBRMTA1LDk4IDEzMCw5MiBRMTU1LDg2IDE3MCw5NSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZjBkYzkwIiBzdHJva2Utd2lkdGg9IjIuNSIgb3BhY2l0eT0iMC4yNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQogIDxwYXRoIGQ9Ik00MiwxMjUgUTY1LDExOCA5MCwxMjIgUTExNSwxMjYgMTQwLDEyMCBRMTYwLDExNSAxNjgsMTIyIiBmaWxsPSJub25lIiBzdHJva2U9IiNmMGRjOTAiIHN0cm9rZS13aWR0aD0iMi41IiBvcGFjaXR5PSIwLjI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCiAgPCEtLSBBdG1vc3BoZXJlIGdsb3cgZWRnZSAtLT4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI5MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZjVlMGEwIiBzdHJva2Utd2lkdGg9IjIiIG9wYWNpdHk9IjAuNCIvPg0KPC9zdmc+DQo=" x="-6" y="-6" width="12" height="12"/></g>
+        <circle r="5.4" fill="url(#planet-shadow)"/>
+      </g>
+      <g class="venus-unspin"><text x="0" y="-12" class="planet-label">Venus</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== EARTH (r=102.4, e=0.017, offset=0.4,-1.7) ====== -->
+    <g transform="translate(0.4,-1.7)"><g class="earth-rot">
+      <circle r="102.4" fill="none" stroke="url(#trail-earth)" stroke-width="2.5" stroke-dasharray="128.5 514.1" stroke-dashoffset="128.5" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(102.4,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="earth-spin"><image href="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPCEtLSBDcmVhdGVkIHdpdGggSW5rc2NhcGUgKGh0dHA6Ly93d3cuaW5rc2NhcGUub3JnLykgLS0+CjxzdmcgaWQ9InN2ZzYiIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCA1Mi45MiA1Mi45MiIgeG1sOnNwYWNlPSJwcmVzZXJ2ZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBpZD0iZzYiIHRyYW5zZm9ybT0idHJhbnNsYXRlKC0yMzIsMTAxKSI+PGcgaWQ9ImcyIiB0cmFuc2Zvcm09Im1hdHJpeCguMTc3IDAgMCAuMTc3IDE5My4zIC04MC43NikiPjxjaXJjbGUgaWQ9ImNpcmNsZTEiIGN4PSIzNjgiIGN5PSIzNS4xIiByPSIxMzYiIGZpbGw9IiM2MDlmZTQiIHN0cm9rZS13aWR0aD0iLjEiLz48cGF0aCBpZD0icGF0aDEtMCIgZD0ibTM2Ni40IDEyNy40Yy00LjQzNCAyLjM4My03LjU5MyAxLjc1OC00LjIyMy0zLjU3IDcuMTk1LTUuMzEyIDUuNDMxIDEuMTA4IDQuMjIzIDMuNTd6IiBmaWxsPSIjMzQ1NzE1Ii8+PC9nPjxnIGlkPSJnNSIgdHJhbnNmb3JtPSJtYXRyaXgoLjE3NyAwIDAgLjE3NyAxOTMuMyAtODAuNzYpIiBzdHJva2Utd2lkdGg9Ii40ODEiPjxwYXRoIGlkPSJwYXRoMSIgZD0ibTMzMCAxNjNjLTI5LjUtNS4yMi01NC41LTI1LjMtNzEuOS00OC44LTUuNC0xMC4xLTE1LTI4LjktMTEuNS0zOS4yIDEyLjktMy4zIDI4LjcgMjMuNiAzOS43IDI3LjYgNC40MyA3LjI4IDcuODUgMTIuMyAxOSA3LjU1LTcuMTctMTAuOS0yLjY2LTMyLjYgNS44LTIyLjEtMC42MjEgMTAuMSAyMi42IDEzLjUgMTAuNyAyMi4xLTQuNjcgMTUuMiAzNC41IDMuNTIgMzAuNCAyMCA0LjYzIDMuNCA2LjA1IDIuNTEgMTkuOCAxMC40LTExLjEgMy4xNy0xNS4yLTYuMDItMTMgMTQuOC03LjAzIDUuOTMtMjAuNSA2Ljk3LTI4LjkgNy42OXptLTkxLjI4LTE3MC4xYzUuMTctMTMuMzkgMTIuMDUtNDEuODggNTQuNTgtNzEuNDIgNDguMS0wLjI4OS00MC45OCA1OS45Mi01NC41OCA3MS40MnptMjAxLjgtNTguMzdjMi41Mi03Ljg5IDUuNDMyLTIuODk1IDAuMjk5NC0xNC4yNyAxMyA3LjA3IDI4Ljc0IDIyLjcyIDMzLjI0IDI5LjcyIDAgMC0yMy44NC0xMS4zNS0zMy41NC0xNS40NXptLTU3LjQgMTQuNjJjMS43My0yNC4zLTM0LjgtNDguNTItMTUuMS01MC4wMiAyNS45IDAuMTE4IDU1LjM3IDguNTExIDY3LjQgMjEuNTIgNy40MiAyNC41LTMyLjcgMi43NC01Mi4zIDI4LjR6IiBmaWxsPSIjNDg3ZGQ1IiBzdHJva2Utd2lkdGg9Ii40ODEiLz48cGF0aCBpZD0icGF0aDIiIGQ9Im00MDIgMTM3YzIyLjUgNS4zNiA4LjA4LTMuOTggMTAuMSA1LjE0LTMuOTIgMi44IDAuMjg3IDMuMjktNSAzLjE0LTcuMDgtMC4yMDMgMTAuMy0yLjYyIDEuMzUtNC42MS0zLjA2LTAuNjgzLTcuMyAwLjc1OC0xMS4xLTIuMzItMi44Ni0yLjMxLTQuNjIgNC4wNi03LjQzIDMuMjFzLTE0LjUgNy4zNi0xMC44IDcuOTJjNC45NyAwLjc0Mi0xNy42IDguMTktMTguNS0wLjAxMzEtMS4yOS0xMi44IDE2LjYtNC40NiAxNS40LTYuMzYtMS4xNS0xLjkgNC4xOS0zLjg2LTYuNjEtNy44Ni0xLjQ5LTAuNTUyIDUuODcgMC4wNTg0IDEwLjgtNS4xOS01LjA1LTUuNTkgOC44Ni0xLjA5LTExLjMgMS44IDQuNDktNi42NS0xLjk5LTcuNjctMi4yMy0xNi42IDEwLTIuODggNC4wNiA5Ljg2IDEzLjYgMTAuOCA1LjA1IDAuNDkzIDMuMDQtMC4xMzggOS4yMi00LjUxLTAuMzEyLTUuOTEgNC43LTE2LjctNC4wMS03LjM3LTEyLjctOC42MjMgNS45NzMtMTMgNi43MDMtMzUgMTUuOC02LjUxIDI2LjQtMy43OTEgMTQuOCAzLjE4OSAxNC43IDExIDQuNjktMTUuNyAxMS0yMC4zLTkuODc3LTQ1Ljg5LTI1LjUyLTQ4Ljk0LTEyLjM5LTQ2LjMxIDcuMDU4IDEuNDE1LTUuOTQ2LTMxLjE3LTEwLjgxLTIxLjE5LTkuODQtMTIuOC0zNi44LTIwLjMtNDMuNC0yMi41IDIuNy0xMS40IDExLjggNy44IDEwLjktMTAuMSA4LjEzLTkuMTEgMjAuNy0xLjgyIDI1LjctMTUuMiAyMC4zLTEyLjkgNy4wMiA3LjczLTIuODUgMTEuNC0xMy4zIDguNzUgMTMtMi4xOCAxNy4zIDQuMzUgNi42NCA1LjggMzIuNSA0LjAxIDEzLjctNS41LTIuOTQtNi42OSAxNi4yLTI0LjIgNC44OC0zLjE4IDE1LjgtOS4xMSAyNC4xLTUuMjEgMzAuOSAxLjI1IDMuOTUtMTcuMyAzLjQgNi43NyAxMC42IDEyLjcgNC4zNCAxMy43IDEtOS4xNiA2LjcyLTEyLjEgMTMuNSAxMC41IDI0LjMgMjEgMjguMSAzNy4zIDMuMTggMjAuOSA2LjM0IDQ5LTAuMTYzIDY5LjUtMy44MiAxNC42LTE1LjkgMzUuOC0yNi4zIDQ2LjIgMS4wOSAzLjU5IDMwLjEtMjguMiAxMy40LTE0LjQtMi40NSAyMy05LjUzIDMwLjgtMzMuNyAzNy43LTQuOTYgMS40MiAwLjQ5Ni0xMi4zLTQtOC43OHMtMTIuOSAxMy45LTE2LjkgOC40M2MtMy4zMy00LjU5IDM3LjMtMjcuMiA5Ljg2LTIxLTE1LjIgMy40MS02Ljk0IDE2LjctOS43MiAxOS4zLTIuNzggMi41Ny05LjEyIDQuMTMtNy4yIDQuMzcgMTAuNSAxLjMzLTIuNTEgMTAuMi03LjE0IDAuODUtMS44Mi0zLjY4LTE3LjEtMi45OS0xMy42IDEuN3ptLTguNTUtMTYuOGMxNS40OC0xLjQ2OCAyOC44LTM3IDkuMjQtMTYuNSAwLjU2LTIwLjQtMi44OS0xNS4yLTUuMDMtMi40OSAwLjA0NjQgNi4yOSAxMC4yIDQuNTctNC4yMSAxOXptNjEuOS0xOS41YzYuNzQgMi4yOSA1Ljk2LTUuMjYgOC45MSAxLjkyIDUuMTItMy40NSA1LjE3LTYuNjUgNi4xNi0xMy43LTguMDMgNy4zMiAxLjY4LTE3LjgtNi4xNi0xMy45IDQuNzggNC41Ny0xMS4yIDkuMTktMS4wNiA1LjA4IDE4LjMgMjYuNSA2LjA4IDUuOTQtMy44MSA3LjUtMi45NCAyLjc5LTE0LjcgMTAuNi00LjA1IDEzLjF6bS0zLjExLTEwNmMtMTUuMiAxLjY3IDYuNTQgMC45NzIgNS4zOCA3Ljg1IDMuMDUtMy4zMi0zLjk4LTYuMjItNS4zOC03Ljg1em0tMTYwIDEwOWMtNi41My01LjA1LTAuMzEtMTgtOS4yNC0yMi4yLTYuNS05LjU0IDUuNzEgMjQtNS40NiA4LjY5LTEzLjMtMTMuNi0xOC40LTE5LjEtMjIuMi0xNS43LTctMTEuOC05LjE1LTEyLjYtMTEuNS02LjQ1LTUuMzggNC43MiAxNi4zIDUwLjktMy4yNCAxMC4zLTAuMjM4LTEwLjUtNS43Mi0xMS45LTIuMDEtMTguOCAyLjE5IDUuNCA0LjQ0LTEzLjEgMy41NS0yMi40LTYuMDktMjEuMS05Ljc4IDAuMDUyLTUuOTQgOC44NCAxLjkzIDYuNDEgMi4wMyAxMi0zLjU3IDMuMzItMi4wMS0yMS44LTAuNTQ3LTQ0LjUgMTYuMy01Mi41IDguNjMtMTIuOS0xNy4xIDExLjctNy4wMyAwLjk1OCAxMC41LTEyIDIyLjktMjMuNCAzMS45LTE2LjEgMTIuMy0xLjM0IDQ0LjMgNC45MyA0OC43LTEwLjMgMy40Ny01LjYgMTUuMS0zNC4zIDcuMDQtOC4yNyA5LjYyLTIuNDggMTctNC40OCAxMy45IDMuNTYgMTQuNiAxMS4yLTEyIDYuODYgNS45OCAxMi4xLTcuNDIgMjAuMi0xOS4zIDMuMjQtMjUuOCAyNi40LTE2LjcgOS43MyAzLjAzIDExLjQtMS43IDE3LjgtMTQtMS4yMy0xMS4xIDIwLjctMTIuNSAyNS4yLTcuNzgtMy40NC0yNC4yLTIyLjMtMjUuMi00LjU5LTYuNDYgOC4zNCAwLjcwNyAyNS43IDcuMDcgMTMuNCAyMy43LTEuNDktNS4zNiAxOC44IDExLjEgMTUuOS0zLjM4IDUuMTItNS4zIDMwLTEwLjIgMzAuOHptMTYzLTE1OGMtOS45My0zLjc3LTE3LTEyLjgtMjQuNy00LjctMzQuMi0yLjI5IDE1LjgtMTYuNCAyNC43IDQuN3ptLTcxLjUgMC44MTljMS43Mi0xLjMgMy4wOS0yLjMzIDAuNTYtMC40MjJ6bS0yNS4yIDE1MS4xYy0zLjAwNi0yLjc4NC0xMC43NS0wLjQyNzEtMTAuNzUtMC40MjcxIDIuNjQ2IDkuNDY2IDEzLjM1IDIuODM1IDEwLjc1IDAuNDI3MXptNTIuOTQtMzcuMjFjLTkuOTAxLTAuOTQwOC04LjAyMS0xNi4zOS04LjAyMS0xNi4zOSAyLjY0NiA5LjQ2NiAxNC42NCAxNy4wMiA4LjAyMSAxNi4zOXptLTU4LjY2IDIyLjMzYy0zLjIyOCA3LjY2LTE1LjQ0IDQuNzQ1LTM1LjAzIDE0LjgtNS42MTEtMzAuMTQgMjYuMDItMzUuODIgMzcuNjQtNDEuMTUgMTQuNTQtNi42NzgtMS43MDEgMjQuMi0yLjYxMSAyNi4zNnptMzEuMjEtMTguNzhjMy4yMzEgMi41Mi0yLjQzNC02LjIxNC0yLjQzNC02LjIxNC01LjQwMyAyMS43MS03Ljg3LTEuODIxIDIuNDM0IDYuMjE0eiIgZmlsbD0iIzgxODc0OCIgc3Ryb2tlLXdpZHRoPSIuNDgxIi8+PHBhdGggaWQ9InBhdGgzIiBkPSJtMzQ2IDE2M2MtMTAuNCAyLjA2IDYwLTIwLjQgNTYtMTQuMi02Ljg1IDEwLjUgNjUuNi0yOC45IDYxLjctMTcuNC0yOS44IDMwLjctNjYuMSAzOS4zLTkxLjkgMzkuNy0yOS44LTEuMjEtMzkuMi0xLjM2LTI1LjgtOC4xN3ptMTM4LTExMGM5LjQ5LTAuNjk5LTEuMDItMjYuNSA1Ljc2LTE2LjctMC4zMjkgNi4yIDEuNTYgMTQuOSAxLjg0IDMuNCAwLjA4NDctMTItMy41NC0yMy42LTEwLjMtMzEuNSAxLjU0LTEyLjItNC44NC0yMC4yLTE1LjUtMjMuOS03Ljk5LTExLjUtMTcuMSAzLjgzLTUuODQgOS4wOCAxMi4zIDUuMjIgOC4zNiAyNC43IDkuOTcgMjkuNiA2LjA3LTE2LjEgMTEuNCAxMC42IDExLjUgMTYuOCAxLjIxIDQuMi0wLjIxOSA5LjYxIDIuNTQgMTMuMnoiIGZpbGw9IiNhNTg2NjEiLz48cGF0aCBpZD0icGF0aDQiIGQ9Im0zMjAgOTQuNGMxMC45LTkuNzggMzIuNC00LjAzIDMyLjEtMTguNyAxMi40LTE3LjEgMTMtMzAuNy0xNS42LTI2LjQtNC4xNSAzNC4yLTE5LjkgMjAuNy0xNi42IDQ1LjF6bS0xNS41LTI1LjRjMTAuMS0wLjEyOCAxNC41LTQuNzYgMTkuMS0yNC40IDU4LjggMjYuNiAzMS40LTkuMzctMi4yNy0zMi44LTEyLjYgMjUuNS0yOS40IDE3LjEtMTYuOSA1Ny4yem04OC44NS00MS4xMWMtMS4xOTUgMTEuMzUgMTIuMTgtOS40IDMuOTE3LTUuMDU2LTguMTg3IDQuMDQgMi4wNiAzLjkzMS0wLjg2OTggNC44NjF6IiBmaWxsPSIjZDJlMmYzIi8+PHBhdGggaWQ9InBhdGg1IiBkPSJtMjgyIDk1LjRjLTkuNjQtMTIuMy0yOC40LTI1LjEtMzguNy0yOSAzLjY0LTEwLjYtOS4zNS0zMS42IDQuOTYtMzUuMiAzNC44LTE4LjMgMzMuNS0xOSAyNi40LTI5LjEgNy4yNS0yLjU4IDQuODEtMjEuMy02LjA2LTIxLjIgMTEuNi0zLjg0IDQxLjYgNi41OCA1NC4zLTcuMzkgNi4yMS0xNC44IDE2LjItNi4yNiAxNC44IDguMTctMy4yMiA4Ljc1LTEyLjYgMTUuMi0xNi42IDIyLjQtMTQuOCA2LjIxLTI3LjMgMTcuNy0zNC4zIDMyLjEtNy4zNCA5LjA3LTExLjYgMjcuNyA0LjkxIDI3LjEgNy4wOSA1Ljc4IDcuMjUgMjMuNSAzLjM2IDMxLTIwLjgtMjAuMS0xNi44IDIuMjUtMTMgMS4wM3ptLTE2LjEtMjQuNmMtNS41My01LjAyIDYuOTYtMjQuNS0zLjE4LTI1LjYgNS4wNCA1LjM1LTYuOTUgMjMuNyAzLjE4IDI1LjZ6bTQwLjgtNjkuMmM3Ljk0IDMuOTMgMTIuNC0xNC43IDIuNTUtNi4wMi0zLjM1IDEuMTMtMTMgNy43NC0yLjU1IDYuMDJ6bTE0NiAxMDBjOC40LTMuOTQgNy41NyAwLjY2Ni0wLjY5MyA1LjAxLTEuNzkgMi4zLTguNTcgNC41OS0xMS41IDUuNTJ6bS02Mi44NSAyMS40NmMzMC4xOSA0LjIxMyAxNC44OC0xMy43MyAyMC42Ni0xOS4zNyA0LjI2LTcuNzgtMi4yNy02Ljc1LTYuMjctNS40MyAxLjAxLTcuOTEtNi4xMy0xOC4xLTcuNDcgNi4xNiA2LjAyIDguOTgtNC45OCAxMS45LTkuNDggMC4zNDUgNi45OS04Ljg4IDItMTcuOSAxMy44LTI0LjUgNC4wOS0zLjQxIDguNzUtNS4xNCA4Ljk1LTAuNTExIDIuNDQgMjMuMSAyNi44LTM5LjcgMjkuMi0yMi43IDUuNjYtOS42NCAxLjgxLTE5LTkuMzktMjAuNC0yLjE1LTUuMDIgNi44NC0xNS43IDkuMzktOS42NyA3Ljc4LTEzLjMtMTcuMzEtMTkuODUtMjEuMDItMzAuODUgMS41NDItOS41MjUtMTIuMTgtMjQuNDUtMTEuMzgtMzAuMjUgMTQuNCAyLjI3IDE3LjktMS44NyAxNC40LTExLjkgNi43NC0xMC4zIDM4LjY2IDAuNTc4MiAyNi41NiA4LjI3OC05IDQuMzcgNC40NTkgMTMuOS0yLjEyMyAyMS44LTAuODc5IDExLjUtMTMuNi04LjEtMTAuNyAyLjgzIDQuMTcgOC4xMiAxMS41IDYuNCAxNy4zIDIuMDggOS4zOS0wLjQ5IDAuMzI0IDYuOTUgNS43OCA5Ljc0LTIuMDYgMTAuNSA1LjE5IDE5LjMgNS4xMiAzMC40IDEuMjcgNC4yOC0yMC41NSAzMC40LTExLjQ0IDQ3Ljk4LTE4LjYxIDIuODE4LTcuMjExIDI1LTE2Ljc1IDM3LjItMTMuMiAwLjc4OC0xLjg1MiAyNC4wOC0zMC40NyAxOC43MS0xMy43My0xLjgyNy0zNS43OCAxNC4yNy0yMC4zOS02LjEyMnptMTAzLjQtMTExLjRjLTMuNTMtMTEuOS0xOC45LTE4LjgtMTYuOS0zMi42IDMuMzMtNy44Ny0xMy0xMS45LTQuOTQtMTguOSA3LjUgNi43NiAxMi45OCAxNS43OSAxNy40OCAyNC43OSAyLjg1IDcuODQgMTAuNzUgMTYuMTUgNC4zOTkgMjYuNzF6bS0xMDYtNTUuNmMzLjI5LTMuMzcgOS45Mi0xNy4yIDguOTUtNi4wOC0yLjE2IDQuNDUtNC4zMSA0Ljg2LTguOTUgNi4wOHoiIGZpbGw9IiM0ODcyMjMiLz48L2c+PC9nPjwvc3ZnPgo=" x="-6.5" y="-6.5" width="13" height="13"/></g>
+        <circle r="5.85" fill="url(#planet-shadow)"/>
+      </g>
+      <!-- Moon (r=10px) -->
+      <circle r="10" fill="none" stroke="#555" stroke-width="0.5" opacity="0.8"/>
+      <g class="moon-rot"><circle cx="10" fill="#ccc" r="1.5"/></g>
+      <g class="earth-unspin"><text x="0" y="-12" class="planet-label">Earth</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== MARS (r=137.9, e=0.093, offset=-11.8,5.3) ====== -->
+    <g transform="translate(-11.8,5.3)"><g class="mars-rot">
+      <circle r="137.9" fill="none" stroke="url(#trail-mars)" stroke-width="2.5" stroke-dasharray="173.0 692.0" stroke-dashoffset="173.0" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(137.9,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="mars-spin"><image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+DQogIDxkZWZzPg0KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0ibWEtYmFzZSIgY3g9IjAuNDgiIGN5PSIwLjQ1IiByPSIwLjU1Ij4NCiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2U4YjA5MCIvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjQiIHN0b3AtY29sb3I9IiNkMDgwNTAiLz4NCiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2EwNTAzMCIvPg0KICAgIDwvcmFkaWFsR3JhZGllbnQ+DQogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJtYS1pY2UiIGN4PSIwLjUiIGN5PSIwLjUiIHI9IjAuNSI+DQogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNmZmZmZmYiLz4NCiAgICAgIDxzdG9wIG9mZnNldD0iMC40IiBzdG9wLWNvbG9yPSIjZjBlOGUwIi8+DQogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNkMGI4YTAiIHN0b3Atb3BhY2l0eT0iMCIvPg0KICAgIDwvcmFkaWFsR3JhZGllbnQ+DQogIDwvZGVmcz4NCiAgPCEtLSBNYXJzIGZyb20gYWJvdmUgTm9ydGggUG9sZTogcG9sYXIgaWNlIGNhcCwgVmFzdGl0YXMgQm9yZWFsaXMsIGNhbnlvbiBoaW50cyAtLT4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI5MCIgZmlsbD0idXJsKCNtYS1iYXNlKSIvPg0KICA8IS0tIERhcmsgbG93bGFuZCByZWdpb25zIChWYXN0aXRhcyBCb3JlYWxpcyBzdXJyb3VuZGluZyBwb2xlKSAtLT4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iOTUiIHI9IjU1IiBmaWxsPSIjYTA2MDQwIiBvcGFjaXR5PSIwLjQiLz4NCiAgPCEtLSBTdXJmYWNlIHRlcnJhaW4gdmFyaWF0aW9uIC0tPg0KICA8ZWxsaXBzZSBjeD0iNzAiIGN5PSIxMzAiIHJ4PSIzNSIgcnk9IjIwIiBmaWxsPSIjYzA3ODQ4IiBvcGFjaXR5PSIwLjM1Ii8+DQogIDxlbGxpcHNlIGN4PSIxNDAiIGN5PSIxMjAiIHJ4PSIyNSIgcnk9IjMwIiBmaWxsPSIjYjg3MDUwIiBvcGFjaXR5PSIwLjMiLz4NCiAgPGVsbGlwc2UgY3g9IjU1IiBjeT0iODAiIHJ4PSIyMCIgcnk9IjE1IiBmaWxsPSIjYzg4MDYwIiBvcGFjaXR5PSIwLjI1Ii8+DQogIDwhLS0gT2x5bXB1cyBNb25zICh2aXNpYmxlIGFzIGRhcmsgY2lyY2xlLCBsb3dlci1sZWZ0KSAtLT4NCiAgPGNpcmNsZSBjeD0iNTIiIGN5PSIxMzUiIHI9IjE0IiBmaWxsPSIjYjA2ODM4IiBvcGFjaXR5PSIwLjUiLz4NCiAgPGNpcmNsZSBjeD0iNTIiIGN5PSIxMzUiIHI9IjgiIGZpbGw9IiNhMDYwMzAiIG9wYWNpdHk9IjAuNCIvPg0KICA8Y2lyY2xlIGN4PSI1MiIgY3k9IjEzNSIgcj0iMyIgZmlsbD0iIzkwNTAyOCIgb3BhY2l0eT0iMC41Ii8+DQogIDwhLS0gVGhhcnNpcyBidWxnZSB2b2xjYW5vZXMgLS0+DQogIDxjaXJjbGUgY3g9IjQyIiBjeT0iMTE1IiByPSI1IiBmaWxsPSIjYjA2ODM4IiBvcGFjaXR5PSIwLjQiLz4NCiAgPGNpcmNsZSBjeD0iNTUiIGN5PSIxMDgiIHI9IjQuNSIgZmlsbD0iI2IwNjgzOCIgb3BhY2l0eT0iMC40Ii8+DQogIDxjaXJjbGUgY3g9IjQ4IiBjeT0iMTIwIiByPSI0IiBmaWxsPSIjYjA2ODM4IiBvcGFjaXR5PSIwLjM1Ii8+DQogIDwhLS0gVmFsbGVzIE1hcmluZXJpcyBoaW50IChjYW55b24gc3lzdGVtLCB2aXNpYmxlIGF0IGVkZ2UpIC0tPg0KICA8cGF0aCBkPSJNNDUsMTQ1IFE2NSwxNDggODUsMTUwIFExMDAsMTUwIDExNSwxNDYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzhhNDgyOCIgc3Ryb2tlLXdpZHRoPSIyLjUiIG9wYWNpdHk9IjAuNDUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KICA8cGF0aCBkPSJNNTAsMTQ4IFE3MCwxNTIgOTAsMTUzIiBmaWxsPSJub25lIiBzdHJva2U9IiM3YTM4MjAiIHN0cm9rZS13aWR0aD0iMS41IiBvcGFjaXR5PSIwLjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KICA8IS0tIFBvbGFyIGljZSBjYXAgKHByb21pbmVudCB3aGl0ZSBjYXAgYXQgTm9ydGggUG9sZSkgLS0+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9Ijk1IiByPSIyOCIgZmlsbD0idXJsKCNtYS1pY2UpIiBvcGFjaXR5PSIwLjkiLz4NCiAgPGVsbGlwc2UgY3g9IjEwMCIgY3k9IjkyIiByeD0iMjIiIHJ5PSIyMCIgZmlsbD0id2hpdGUiIG9wYWNpdHk9IjAuOCIvPg0KICA8IS0tIEljZSBjYXAgc3BpcmFsIHBhdHRlcm4gKGRhcmsgdHJvdWdocyBpbiB0aGUgaWNlKSAtLT4NCiAgPHBhdGggZD0iTTg4LDgyIFE5NSw4OCAxMDAsOTIgUTEwOCw4OCAxMTIsODIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2M4YTg4OCIgc3Ryb2tlLXdpZHRoPSIxLjUiIG9wYWNpdHk9IjAuNCIvPg0KICA8cGF0aCBkPSJNODIsOTAgUTkwLDk4IDEwMCwxMDAgUTExMiw5OCAxMTgsOTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2M4YTg4OCIgc3Ryb2tlLXdpZHRoPSIxLjUiIG9wYWNpdHk9IjAuMzUiLz4NCiAgPHBhdGggZD0iTTg1LDEwMCBROTIsMTA2IDEwMCwxMDggUTExMCwxMDYgMTE1LDEwMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzhhODg4IiBzdHJva2Utd2lkdGg9IjEuMiIgb3BhY2l0eT0iMC4zIi8+DQogIDwhLS0gRHVzdCByZWdpb25zIC0tPg0KICA8ZWxsaXBzZSBjeD0iMTQ1IiBjeT0iNzUiIHJ4PSIxOCIgcnk9IjEyIiBmaWxsPSIjZDhhODc4IiBvcGFjaXR5PSIwLjI1IiB0cmFuc2Zvcm09InJvdGF0ZSgxNSwxNDUsNzUpIi8+DQogIDxlbGxpcHNlIGN4PSI2MCIgY3k9IjYwIiByeD0iMTUiIHJ5PSIxMCIgZmlsbD0iI2QwYTA3MCIgb3BhY2l0eT0iMC4yIiB0cmFuc2Zvcm09InJvdGF0ZSgtMTAsNjAsNjApIi8+DQogIDwhLS0gVGhpbiBhdG1vc3BoZXJlIC0tPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjkwIiBmaWxsPSJub25lIiBzdHJva2U9IiNlOGE4NzgiIHN0cm9rZS13aWR0aD0iMS41IiBvcGFjaXR5PSIwLjI1Ii8+DQo8L3N2Zz4NCg==" x="-5" y="-5" width="10" height="10"/></g>
+        <circle r="4.5" fill="url(#planet-shadow)"/>
+      </g>
+      <g class="mars-unspin"><text x="0" y="-12" class="planet-label">Mars</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== JUPITER (r=260.8, e=0.048, offset=-12.2,-3.3) ====== -->
+    <g transform="translate(-12.2,-3.3)"><g class="jupiter-rot">
+      <circle r="260.8" fill="none" stroke="url(#trail-jupiter)" stroke-width="3" stroke-dasharray="327.3 1309.3" stroke-dashoffset="327.3" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(260.8,0)">
+      <circle r="14" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="jupiter-spin"><image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+DQogIDxkZWZzPg0KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iai1iYXNlIiBjeD0iMC40OCIgY3k9IjAuNDUiIHI9IjAuNTUiPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjBkOGEwIi8+DQogICAgICA8c3RvcCBvZmZzZXQ9IjAuNCIgc3RvcC1jb2xvcj0iI2Q4Yjg3OCIvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjYjA4ODUwIi8+DQogICAgPC9yYWRpYWxHcmFkaWVudD4NCiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9ImotcG9sZSIgY3g9IjAuNSIgY3k9IjAuNSIgcj0iMC41Ij4NCiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI2M4YTg2OCIvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjYiIHN0b3AtY29sb3I9IiNjMGEwNjAiLz4NCiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2I4OTg1OCIvPg0KICAgIDwvcmFkaWFsR3JhZGllbnQ+DQogIDwvZGVmcz4NCiAgPCEtLSBKdXBpdGVyIGZyb20gYWJvdmU6IGNvbmNlbnRyaWMgYmFuZCBwYXR0ZXJuIHNwaXJhbGluZyBpbnRvIHBvbGFyIHJlZ2lvbiwgcG9sYXIgY3ljbG9uZXMgLS0+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTAiIGZpbGw9InVybCgjai1iYXNlKSIvPg0KICA8IS0tIENvbmNlbnRyaWMgYmFuZHMgKHpvbmFsIGpldHMgc2VlbiBmcm9tIGFib3ZlIGFwcGVhciBhcyByaW5ncykgLS0+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2M0OTg1OCIgc3Ryb2tlLXdpZHRoPSI1IiBvcGFjaXR5PSIwLjQiLz4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI3OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZTBjMDgwIiBzdHJva2Utd2lkdGg9IjQiIG9wYWNpdHk9IjAuMzUiLz4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI3MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYjA4MDQwIiBzdHJva2Utd2lkdGg9IjUiIG9wYWNpdHk9IjAuNCIvPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjY1IiBmaWxsPSJub25lIiBzdHJva2U9IiNkY2MwODgiIHN0cm9rZS13aWR0aD0iMy41IiBvcGFjaXR5PSIwLjM1Ii8+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iNjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2MwOTA1MCIgc3Ryb2tlLXdpZHRoPSI0LjUiIG9wYWNpdHk9IjAuNCIvPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjU0IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMGM4OTAiIHN0cm9rZS13aWR0aD0iMyIgb3BhY2l0eT0iMC4zIi8+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iNDgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2I4ODg0OCIgc3Ryb2tlLXdpZHRoPSI0IiBvcGFjaXR5PSIwLjQiLz4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI0MiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZDBiMDcwIiBzdHJva2Utd2lkdGg9IjMiIG9wYWNpdHk9IjAuMzUiLz4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSIzNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzQ5ODU4IiBzdHJva2Utd2lkdGg9IjMuNSIgb3BhY2l0eT0iMC40Ii8+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iMzAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2RjYzA4OCIgc3Ryb2tlLXdpZHRoPSIyLjUiIG9wYWNpdHk9IjAuMyIvPg0KICA8IS0tIFBvbGFyIHJlZ2lvbiAoZGFya2VyLCBibHVpc2gtYnJvd24gZnJvbSBKdW5vIGRhdGEpIC0tPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjI1IiBmaWxsPSJ1cmwoI2otcG9sZSkiIG9wYWNpdHk9IjAuOCIvPg0KICA8IS0tIFBvbGFyIGN5Y2xvbmUgY2x1c3RlciAoSnVubyBkaXNjb3ZlcmVkIG9jdGFnb25hbCBwYXR0ZXJuIG9mIGN5Y2xvbmVzIGF0IG5vcnRoIHBvbGUpIC0tPg0KICA8IS0tIENlbnRyYWwgY3ljbG9uZSAtLT4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI4IiBmaWxsPSIjYTg4ODQ4IiBvcGFjaXR5PSIwLjYiLz4NCiAgPHBhdGggZD0iTTk2LDkzIFExMDAsOTcgMTA0LDkzIiBmaWxsPSJub25lIiBzdHJva2U9IiM5MDc4MzgiIHN0cm9rZS13aWR0aD0iMS41IiBvcGFjaXR5PSIwLjciLz4NCiAgPHBhdGggZD0iTTkzLDk2IFE5NywxMDAgOTMsMTA0IiBmaWxsPSJub25lIiBzdHJva2U9IiM5MDc4MzgiIHN0cm9rZS13aWR0aD0iMS41IiBvcGFjaXR5PSIwLjciLz4NCiAgPHBhdGggZD0iTTEwNCw5NiBRMTA4LDEwMCAxMDQsMTA0IiBmaWxsPSJub25lIiBzdHJva2U9IiM5MDc4MzgiIHN0cm9rZS13aWR0aD0iMS41IiBvcGFjaXR5PSIwLjciLz4NCiAgPHBhdGggZD0iTTk2LDEwNyBRMTAwLDEwMyAxMDQsMTA3IiBmaWxsPSJub25lIiBzdHJva2U9IiM5MDc4MzgiIHN0cm9rZS13aWR0aD0iMS41IiBvcGFjaXR5PSIwLjciLz4NCiAgPCEtLSBSaW5nIG9mIDggc3Vycm91bmRpbmcgY3ljbG9uZXMgLS0+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjgyIiByPSI1IiBmaWxsPSIjYTA4MDQwIiBvcGFjaXR5PSIwLjUiLz48cGF0aCBkPSJNOTcsNzkgUTEwMCw4MiAxMDMsNzkiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzgwNjgzMCIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIwLjYiLz4NCiAgPGNpcmNsZSBjeD0iMTEzIiBjeT0iODUiIHI9IjUiIGZpbGw9IiNhMDgwNDAiIG9wYWNpdHk9IjAuNSIvPjxwYXRoIGQ9Ik0xMTAsODIgUTExMyw4NSAxMTYsODIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzgwNjgzMCIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIwLjYiLz4NCiAgPGNpcmNsZSBjeD0iMTE4IiBjeT0iMTAwIiByPSI1IiBmaWxsPSIjYTA4MDQwIiBvcGFjaXR5PSIwLjUiLz48cGF0aCBkPSJNMTE1LDk3IFExMTgsMTAwIDEyMSw5NyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjODA2ODMwIiBzdHJva2Utd2lkdGg9IjEiIG9wYWNpdHk9IjAuNiIvPg0KICA8Y2lyY2xlIGN4PSIxMTMiIGN5PSIxMTUiIHI9IjUiIGZpbGw9IiNhMDgwNDAiIG9wYWNpdHk9IjAuNSIvPjxwYXRoIGQ9Ik0xMTAsMTEyIFExMTMsMTE1IDExNiwxMTIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzgwNjgzMCIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIwLjYiLz4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTE4IiByPSI1IiBmaWxsPSIjYTA4MDQwIiBvcGFjaXR5PSIwLjUiLz48cGF0aCBkPSJNOTcsMTE1IFExMDAsMTE4IDEwMywxMTUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzgwNjgzMCIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIwLjYiLz4NCiAgPGNpcmNsZSBjeD0iODciIGN5PSIxMTUiIHI9IjUiIGZpbGw9IiNhMDgwNDAiIG9wYWNpdHk9IjAuNSIvPjxwYXRoIGQ9Ik04NCwxMTIgUTg3LDExNSA5MCwxMTIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzgwNjgzMCIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIwLjYiLz4NCiAgPGNpcmNsZSBjeD0iODIiIGN5PSIxMDAiIHI9IjUiIGZpbGw9IiNhMDgwNDAiIG9wYWNpdHk9IjAuNSIvPjxwYXRoIGQ9Ik03OSw5NyBRODIsMTAwIDg1LDk3IiBmaWxsPSJub25lIiBzdHJva2U9IiM4MDY4MzAiIHN0cm9rZS13aWR0aD0iMSIgb3BhY2l0eT0iMC42Ii8+DQogIDxjaXJjbGUgY3g9Ijg3IiBjeT0iODUiIHI9IjUiIGZpbGw9IiNhMDgwNDAiIG9wYWNpdHk9IjAuNSIvPjxwYXRoIGQ9Ik04NCw4MiBRODcsODUgOTAsODIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzgwNjgzMCIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIwLjYiLz4NCiAgPCEtLSBTcGlyYWwgc3RyZWFrcyBpbiBiYW5kcyAtLT4NCiAgPHBhdGggZD0iTTE1LDg1IFE0MCw3OCA2NSw4MiBRODAsODUgODUsODAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2EwNzg0MCIgc3Ryb2tlLXdpZHRoPSIxLjUiIG9wYWNpdHk9IjAuMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQogIDxwYXRoIGQ9Ik0xODUsMTEwIFExNjAsMTE4IDEzNSwxMTIgUTExOCwxMDggMTE1LDExNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTA3ODQwIiBzdHJva2Utd2lkdGg9IjEuNSIgb3BhY2l0eT0iMC4zIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4NCiAgPCEtLSBTdG9ybSBzcG90cyBpbiBiYW5kcyAtLT4NCiAgPGVsbGlwc2UgY3g9IjQ1IiBjeT0iNjIiIHJ4PSI2IiByeT0iNCIgZmlsbD0iI2QwYTA2MCIgb3BhY2l0eT0iMC40IiB0cmFuc2Zvcm09InJvdGF0ZSgtMjUsNDUsNjIpIi8+DQogIDxlbGxpcHNlIGN4PSIxNTUiIGN5PSIxMzUiIHJ4PSI1IiByeT0iMy41IiBmaWxsPSIjYzA5MDUwIiBvcGFjaXR5PSIwLjM1IiB0cmFuc2Zvcm09InJvdGF0ZSgyMCwxNTUsMTM1KSIvPg0KPC9zdmc+DQo=" x="-12" y="-12" width="24" height="24"/></g>
+        <circle r="10.8" fill="url(#planet-shadow)"/>
+      </g>
+      <!-- Galilean moons -->
+      <circle r="8" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <circle r="11" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <circle r="15" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <circle r="20" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <g class="io-rot"><circle cx="8" fill="#e8d44d" r="1.2"/></g>
+      <g class="europa-rot"><circle cx="11" fill="#c8b89a" r="1.3"/></g>
+      <g class="ganymede-rot"><circle cx="15" fill="#a0a5aa" r="2" /></g>
+      <g class="callisto-rot"><circle cx="20" fill="#7a6e5d" r="1.8"/></g>
+      <g class="jupiter-unspin"><text x="0" y="-14" class="planet-label">Jupiter</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== SATURN (r=327.7, e=0.054, offset=0.7,-17.7) ====== -->
+    <g transform="translate(0.7,-17.7)"><g class="saturn-rot">
+      <circle r="327.7" fill="none" stroke="url(#trail-saturn)" stroke-width="3" stroke-dasharray="411.4 1645.5" stroke-dashoffset="411.4" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(327.7,0)">
+      <circle r="12" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <!-- Saturn rings: back half (behind planet) -->
+        <!-- Arc endpoints are the exact y=0 crossings: x0 = sqrt(2)*rx*ry/sqrt(rx²+ry²) -->
+        <g clip-path="url(#saturn-ring-back)">
+          <path d="M 15.9,0 A 19 14 45 0 1 -15.9,0 A 19 14 45 0 1 15.9,0" fill="none" stroke="#a08050" stroke-width="2" opacity="0.5"/>
+          <path d="M 12.5,0 A 15 11 45 0 1 -12.5,0 A 15 11 45 0 1 12.5,0" fill="none" stroke="#f0d888" stroke-width="3.8" opacity="0.85"/>
+        </g>
+        <g class="saturn-spin"><image href="data:image/svg+xml;base64,77u/PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9InMtYmFzZSIgY3g9IjAuNDciIGN5PSIwLjQ0IiByPSIwLjUyIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjBkY2EwIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC4zIiBzdG9wLWNvbG9yPSIjZTBjNDc4Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC42IiBzdG9wLWNvbG9yPSIjY2NhODU4Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2IwODgzOCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxjbGlwUGF0aCBpZD0icy1jbGlwIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjkwIi8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPCEtLSBTYXR1cm4gbm9ydGgtcG9sZSB0b3Agdmlldzogbm8gcmluZ3MsIG5vIG1vb25zLCBubyBzaGFkb3cgLS0+CiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI5MCIgZmlsbD0idXJsKCNzLWJhc2UpIi8+CiAgPCEtLSBDb25jZW50cmljIGF0bW9zcGhlcmljIGJhbmRzICh6b25hbCBqZXRzKSAtLT4KICA8ZyBjbGlwLXBhdGg9InVybCgjcy1jbGlwKSI+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg2LjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2M4YTA0MCIgc3Ryb2tlLXdpZHRoPSI0LjgiIG9wYWNpdHk9IjAuMyIvPgogICAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI3OS4yIiBmaWxsPSJub25lIiBzdHJva2U9IiNlMGM4NzAiIHN0cm9rZS13aWR0aD0iNC4yIiBvcGFjaXR5PSIwLjI1Ii8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjcyIiBmaWxsPSJub25lIiBzdHJva2U9IiNiODkwMzAiIHN0cm9rZS13aWR0aD0iNiIgb3BhY2l0eT0iMC4zIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjYzLjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2RjYzA2OCIgc3Ryb2tlLXdpZHRoPSIzLjYiIG9wYWNpdHk9IjAuMjIiLz4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iNTYuNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYzA5ODM4IiBzdHJva2Utd2lkdGg9IjUuNCIgb3BhY2l0eT0iMC4zIi8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjQ4IiBmaWxsPSJub25lIiBzdHJva2U9IiNlMGM0NzAiIHN0cm9rZS13aWR0aD0iMy42IiBvcGFjaXR5PSIwLjI1Ii8+CiAgICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjQwLjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2I4OTAzMCIgc3Ryb2tlLXdpZHRoPSI0LjgiIG9wYWNpdHk9IjAuMjgiLz4KICAgIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iMzIuNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZDBiNDU4IiBzdHJva2Utd2lkdGg9IjMuNiIgb3BhY2l0eT0iMC4yMiIvPgogICAgPCEtLSBXYXZ5IHN0b3JtIGRpc3R1cmJhbmNlcyBpbiBiYW5kcyAtLT4KICAgIDxjaXJjbGUgY3g9IjEwOS42IiBjeT0iMTAwIiByPSI3Ni44IiBmaWxsPSJub25lIiBzdHJva2U9IiNhODgwMjgiIHN0cm9rZS13aWR0aD0iMi40IiBvcGFjaXR5PSIwLjIiIHN0cm9rZS1kYXNoYXJyYXk9IjkuNiAzMCIvPgogICAgPGNpcmNsZSBjeD0iOTQiIGN5PSIxMDIuNCIgcj0iNjAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2Q4YzA2MCIgc3Ryb2tlLXdpZHRoPSIzIiBvcGFjaXR5PSIwLjIiIHN0cm9rZS1kYXNoYXJyYXk9IjE0LjQgMjQiLz4KICAgIDxjaXJjbGUgY3g9IjEwMy42IiBjeT0iOTYuNCIgcj0iNDUuNiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTg4MDI4IiBzdHJva2Utd2lkdGg9IjIuMiIgb3BhY2l0eT0iMC4xOCIgc3Ryb2tlLWRhc2hhcnJheT0iNy4yIDIxLjYiLz4KICAgIDwhLS0gQnJpZ2h0IHN0b3JtIHNwb3RzIC0tPgogICAgPGNpcmNsZSBjeD0iMTM2IiBjeT0iNTgiIHI9IjQuOCIgZmlsbD0iI2YwZTBhMCIgb3BhY2l0eT0iMC40Ii8+CiAgICA8Y2lyY2xlIGN4PSI0NiIgY3k9IjEyNCIgcj0iNC4yIiBmaWxsPSIjZjBkY2EwIiBvcGFjaXR5PSIwLjM1Ii8+CiAgICA8Y2lyY2xlIGN4PSIxNDgiIGN5PSIxMTgiIHI9IjMuNiIgZmlsbD0iI2VjZGNhMCIgb3BhY2l0eT0iMC4zIi8+CiAgICA8Y2lyY2xlIGN4PSI2NCIgY3k9IjcwIiByPSIzIiBmaWxsPSIjZjBlNGIwIiBvcGFjaXR5PSIwLjM1Ii8+CiAgICA8IS0tIERhcmsgYmVsdCBmZWF0dXJlcyAtLT4KICAgIDxwYXRoIGQ9Ik0yNS42LDc2IFE0Niw3MS4yIDY2LjQsNzQuOCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTA3MDIwIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBvcGFjaXR5PSIwLjI1Ii8+CiAgICA8cGF0aCBkPSJNMTMwLDEzNiBRMTUwLjQsMTMxLjIgMTY5LjYsMTM0LjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzkwNzAyMCIgc3Ryb2tlLXdpZHRoPSIyLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgb3BhY2l0eT0iMC4yIi8+CiAgPC9nPgogIDwhLS0gTm9ydGggcG9sYXIgaGV4YWdvbiAoZmFtb3VzIENhc3NpbmkgZmVhdHVyZSEpIC0tPgogIDxwb2x5Z29uIHBvaW50cz0iMTAwLDczLjYgMTIyLjgsODYuOCAxMjIuOCwxMTMuMiAxMDAsMTI2LjQgNzcuMiwxMTMuMiA3Ny4yLDg2LjgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2MwOTgzOCIgc3Ryb2tlLXdpZHRoPSIzIiBvcGFjaXR5PSIwLjU1Ii8+CiAgPHBvbHlnb24gcG9pbnRzPSIxMDAsNzguNCAxMTgsODkuMiAxMTgsMTEwLjggMTAwLDEyMS42IDgyLDExMC44IDgyLDg5LjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2IwODgzMCIgc3Ryb2tlLXdpZHRoPSIxLjgiIG9wYWNpdHk9IjAuNCIvPgogIDwhLS0gSW5uZXIgaGV4YWdvbiBzaGFkaW5nIC0tPgogIDxwb2x5Z29uIHBvaW50cz0iMTAwLDc4LjQgMTE4LDg5LjIgMTE4LDExMC44IDEwMCwxMjEuNiA4MiwxMTAuOCA4Miw4OS4yIiBmaWxsPSIjYjg5ODM4IiBvcGFjaXR5PSIwLjEiLz4KICA8IS0tIENlbnRyYWwgcG9sYXIgdm9ydGV4IC0tPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iMTIiIGZpbGw9IiNhMDc4MjgiIG9wYWNpdHk9IjAuMzUiLz4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjcuMiIgZmlsbD0iIzhjNjgyMCIgb3BhY2l0eT0iMC4zIi8+CiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSIzLjYiIGZpbGw9IiM3ODU4MTgiIG9wYWNpdHk9IjAuMyIvPgogIDwhLS0gVm9ydGV4IHNwaXJhbCBoaW50cyAtLT4KICA8cGF0aCBkPSJNOTUuMiw5Ni40IFExMDAsMTAwIDEwNC44LDk2LjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzgwNjAxOCIgc3Ryb2tlLXdpZHRoPSIxLjQiIG9wYWNpdHk9IjAuNCIvPgogIDxwYXRoIGQ9Ik05NS4yLDEwMy42IFExMDAsMTAwIDEwNC44LDEwMy42IiBmaWxsPSJub25lIiBzdHJva2U9IiM4MDYwMTgiIHN0cm9rZS13aWR0aD0iMS40IiBvcGFjaXR5PSIwLjQiLz4KICA8cGF0aCBkPSJNOTYuNCw5NCBRMTAwLDk3LjYgOTYuNCwxMDEuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjODA2MDE4IiBzdHJva2Utd2lkdGg9IjEuMiIgb3BhY2l0eT0iMC4zIi8+CiAgPHBhdGggZD0iTTEwMy42LDk0IFExMDAsOTcuNiAxMDMuNiwxMDEuMiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjODA2MDE4IiBzdHJva2Utd2lkdGg9IjEuMiIgb3BhY2l0eT0iMC4zIi8+CiAgPCEtLSBMaW1iIGRhcmtlbmluZyAtLT4KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjkwIiBmaWxsPSJub25lIiBzdHJva2U9IiM5MDY4MjgiIHN0cm9rZS13aWR0aD0iMy42IiBvcGFjaXR5PSIwLjE1Ii8+Cjwvc3ZnPg0K" x="-8" y="-8" width="16" height="16"/></g>
+        <circle r="7" fill="url(#planet-shadow)"/>
+        <!-- Saturn rings: front half (in front of planet) -->
+        <g clip-path="url(#saturn-ring-front)">
+          <path d="M 15.9,0 A 19 14 45 0 1 -15.9,0 A 19 14 45 0 1 15.9,0" fill="none" stroke="#a08050" stroke-width="2" opacity="0.5"/>
+          <path d="M 12.5,0 A 15 11 45 0 1 -12.5,0 A 15 11 45 0 1 12.5,0" fill="none" stroke="#f0d888" stroke-width="3.8" opacity="0.85"/>
+        </g>
+      </g>
+      <!-- Titan (r=16px) -->
+      <circle r="16" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <g class="titan-rot"><circle cx="16" fill="#d4a44e" r="2"/></g>
+      <g class="saturn-unspin"><text x="0" y="-16" class="planet-label">Saturn</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== URANUS (r=407.8, e=0.047, offset=19.0,-3.0) ====== -->
+    <g transform="translate(19.0,-3.0)"><g class="uranus-rot">
+      <circle r="407.8" fill="none" stroke="url(#trail-uranus)" stroke-width="2.5" stroke-dasharray="512.0 2048.0" stroke-dashoffset="512.0" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(407.8,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="uranus-spin"><image href="data:image/svg+xml;base64,77u/PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+CiAgPGRlZnM+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9InUtYmFzZSIgY3g9IjAuNDQiIGN5PSIwLjQyIiByPSIwLjU1Ij4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjYjBlNGYwIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC4zNSIgc3RvcC1jb2xvcj0iIzc4YzhlMCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNyIgc3RvcC1jb2xvcj0iIzRjYTBjOCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMzMDgwYTgiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8cmFkaWFsR3JhZGllbnQgaWQ9InUtbGltYiIgY3g9IjAuNSIgY3k9IjAuNSIgcj0iMC41IiBncmFkaWVudFVuaXRzPSJvYmplY3RCb3VuZGluZ0JveCI+CiAgICAgIDxzdG9wIG9mZnNldD0iMC43IiBzdG9wLWNvbG9yPSIjMDAwIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjkyIiBzdG9wLWNvbG9yPSIjMWE0MDYwIiBzdG9wLW9wYWNpdHk9IjAuMiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxMDMwNTAiIHN0b3Atb3BhY2l0eT0iMC40NSIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxjbGlwUGF0aCBpZD0idS1jbGlwIj48Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9Ijg5Ii8+PC9jbGlwUGF0aD4KICAgIDxzdHlsZT4KICAgICAgQGtleWZyYW1lcyB1LXNwaW4gewogICAgICAgIGZyb20geyB0cmFuc2Zvcm06IHRyYW5zbGF0ZVgoMCk7IH0KICAgICAgICB0byAgIHsgdHJhbnNmb3JtOiB0cmFuc2xhdGVYKC0xODBweCk7IH0KICAgICAgfQogICAgICAudS1mZWF0dXJlcyB7IGFuaW1hdGlvbjogdS1zcGluIDhzIGxpbmVhciBpbmZpbml0ZTsgfQogICAgPC9zdHlsZT4KICA8L2RlZnM+CiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI5MCIgZmlsbD0idXJsKCN1LWJhc2UpIi8+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI3UtY2xpcCkiPgogICAgPGcgY2xhc3M9InUtZmVhdHVyZXMiPgogICAgICA8IS0tIENvcHkgQTogYWxsIGNvb3JkcyA9IDEwMCArIChvcmlnIC0gMTAwKSoxLjIsIHBhdHRlcm4gd2lkdGggMTgwcHggLS0+CiAgICAgIDxnPgogICAgICAgIDxlbGxpcHNlIGN4PSI4MiIgY3k9IjM3LjYiIHJ4PSI2MCIgcnk9IjguNCIgZmlsbD0iIzU4YThjMCIgb3BhY2l0eT0iMC4yMiIvPgogICAgICAgIDxlbGxpcHNlIGN4PSI5NCIgY3k9IjYxLjYiIHJ4PSI2NiIgcnk9IjcuMiIgZmlsbD0iIzM4OTBhOCIgb3BhY2l0eT0iMC4yNSIvPgogICAgICAgIDxlbGxpcHNlIGN4PSI3NiIgY3k9IjEwMCIgcng9IjU3LjYiIHJ5PSI2IiBmaWxsPSIjNDg5OGIwIiBvcGFjaXR5PSIwLjE4Ii8+CiAgICAgICAgPGVsbGlwc2UgY3g9IjEwNiIgY3k9IjEyNy42IiByeD0iNjIuNCIgcnk9IjcuOCIgZmlsbD0iIzM4OTBhOCIgb3BhY2l0eT0iMC4yNCIvPgogICAgICAgIDxlbGxpcHNlIGN4PSI3NiIgY3k9IjE2MC44IiByeD0iNTQiIHJ5PSI4LjQiIGZpbGw9IiM1OGE4YzAiIG9wYWNpdHk9IjAuMiIvPgogICAgICAgIDxwYXRoIGQ9Ik0xNiw2NCBRNDYsNTUuNiA4Miw2MS42IiBmaWxsPSJub25lIiBzdHJva2U9IiNkMGYwZjgiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9IjAuMzUiLz4KICAgICAgICA8cGF0aCBkPSJNNDAsODAuOCBRNjguNCw3My42IDExMiw3OS42IiBmaWxsPSJub25lIiBzdHJva2U9IiNjOGVjZjQiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9IjAuMjgiLz4KICAgICAgICA8cGF0aCBkPSJNMjgsNzQuNCBRNzMuNiw2My42IDExMC40LDcyIiBmaWxsPSJub25lIiBzdHJva2U9IiNkMGYwZjgiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9IjAuMyIvPgogICAgICAgIDxlbGxpcHNlIGN4PSI5NCIgY3k9Ijk0IiByeD0iMTIiIHJ5PSI4LjQiIGZpbGw9IiMyODc4YTAiIG9wYWNpdHk9IjAuMyIvPgogICAgICAgIDxlbGxpcHNlIGN4PSI5NCIgY3k9Ijk0IiByeD0iNy4yIiByeT0iNC44IiBmaWxsPSIjMjA2ODg4IiBvcGFjaXR5PSIwLjI1Ii8+CiAgICAgICAgPGVsbGlwc2UgY3g9IjgyIiBjeT0iMTgyLjQiIHJ4PSIzNiIgcnk9IjEyIiBmaWxsPSIjYjhlY2Y0IiBvcGFjaXR5PSIwLjI1Ii8+CiAgICAgICAgPGNpcmNsZSBjeD0iNDYiIGN5PSIxMzYiIHI9IjYiIGZpbGw9IiNjOGYwZjgiIG9wYWNpdHk9IjAuMyIvPgogICAgICAgIDxjaXJjbGUgY3g9IjExMiIgY3k9IjQ2LjQiIHI9IjQuOCIgZmlsbD0iI2MwZWNmNCIgb3BhY2l0eT0iMC4yNSIvPgogICAgICA8L2c+CiAgICAgIDwhLS0gQ29weSBCICgxODBweCBvZmZzZXQpIC0tPgogICAgICA8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgxODAsMCkiPgogICAgICAgIDxlbGxpcHNlIGN4PSI4MiIgY3k9IjM3LjYiIHJ4PSI2MCIgcnk9IjguNCIgZmlsbD0iIzU4YThjMCIgb3BhY2l0eT0iMC4yMiIvPgogICAgICAgIDxlbGxpcHNlIGN4PSI5NCIgY3k9IjYxLjYiIHJ4PSI2NiIgcnk9IjcuMiIgZmlsbD0iIzM4OTBhOCIgb3BhY2l0eT0iMC4yNSIvPgogICAgICAgIDxlbGxpcHNlIGN4PSI3NiIgY3k9IjEwMCIgcng9IjU3LjYiIHJ5PSI2IiBmaWxsPSIjNDg5OGIwIiBvcGFjaXR5PSIwLjE4Ii8+CiAgICAgICAgPGVsbGlwc2UgY3g9IjEwNiIgY3k9IjEyNy42IiByeD0iNjIuNCIgcnk9IjcuOCIgZmlsbD0iIzM4OTBhOCIgb3BhY2l0eT0iMC4yNCIvPgogICAgICAgIDxlbGxpcHNlIGN4PSI3NiIgY3k9IjE2MC44IiByeD0iNTQiIHJ5PSI4LjQiIGZpbGw9IiM1OGE4YzAiIG9wYWNpdHk9IjAuMiIvPgogICAgICAgIDxwYXRoIGQ9Ik0xNiw2NCBRNDYsNTUuNiA4Miw2MS42IiBmaWxsPSJub25lIiBzdHJva2U9IiNkMGYwZjgiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9IjAuMzUiLz4KICAgICAgICA8cGF0aCBkPSJNNDAsODAuOCBRNjguNCw3My42IDExMiw3OS42IiBmaWxsPSJub25lIiBzdHJva2U9IiNjOGVjZjQiIHN0cm9rZS13aWR0aD0iMi4yIiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9IjAuMjgiLz4KICAgICAgICA8cGF0aCBkPSJNMjgsNzQuNCBRNzMuNiw2My42IDExMC40LDcyIiBmaWxsPSJub25lIiBzdHJva2U9IiNkMGYwZjgiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9IjAuMyIvPgogICAgICAgIDxlbGxpcHNlIGN4PSI5NCIgY3k9Ijk0IiByeD0iMTIiIHJ5PSI4LjQiIGZpbGw9IiMyODc4YTAiIG9wYWNpdHk9IjAuMyIvPgogICAgICAgIDxlbGxpcHNlIGN4PSI5NCIgY3k9Ijk0IiByeD0iNy4yIiByeT0iNC44IiBmaWxsPSIjMjA2ODg4IiBvcGFjaXR5PSIwLjI1Ii8+CiAgICAgICAgPGVsbGlwc2UgY3g9IjgyIiBjeT0iMTgyLjQiIHJ4PSIzNiIgcnk9IjEyIiBmaWxsPSIjYjhlY2Y0IiBvcGFjaXR5PSIwLjI1Ii8+CiAgICAgICAgPGNpcmNsZSBjeD0iNDYiIGN5PSIxMzYiIHI9IjYiIGZpbGw9IiNjOGYwZjgiIG9wYWNpdHk9IjAuMyIvPgogICAgICAgIDxjaXJjbGUgY3g9IjExMiIgY3k9IjQ2LjQiIHI9IjQuOCIgZmlsbD0iI2MwZWNmNCIgb3BhY2l0eT0iMC4yNSIvPgogICAgICA8L2c+CiAgICA8L2c+CiAgPC9nPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTAiIGZpbGw9InVybCgjdS1saW1iKSIvPgogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzkwZDhlYyIgc3Ryb2tlLXdpZHRoPSIxLjIiIG9wYWNpdHk9IjAuMyIvPgo8L3N2Zz4NCg==" x="-8" y="-8" width="16" height="16"/></g>
+        <circle r="7.2" fill="url(#planet-shadow)"/>
+      </g>
+      <g class="uranus-unspin"><text x="0" y="-12" class="planet-label">Uranus</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== NEPTUNE (r=460, e=0.009, offset=-2.8,-2.8) ====== -->
+    <g transform="translate(-2.8,-2.8)"><g class="neptune-rot">
+      <circle r="460" fill="none" stroke="url(#trail-neptune)" stroke-width="2.5" stroke-dasharray="577.3 2309.1" stroke-dashoffset="577.3" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(460,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="neptune-spin"><image href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyMDAgMjAwIiB3aWR0aD0iMjAwIiBoZWlnaHQ9IjIwMCI+DQogIDxkZWZzPg0KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0ibi1iYXNlIiBjeD0iMC40OCIgY3k9IjAuNDUiIHI9IjAuNTUiPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjNTBiOGU4Ii8+DQogICAgICA8c3RvcCBvZmZzZXQ9IjAuNCIgc3RvcC1jb2xvcj0iIzIwOTBkMCIvPg0KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTA2MGEwIi8+DQogICAgPC9yYWRpYWxHcmFkaWVudD4NCiAgPC9kZWZzPg0KICA8IS0tIE5lcHR1bmUgZnJvbSBhYm92ZTogdml2aWQgYmx1ZSwgbW9yZSBhY3RpdmUgYXRtb3NwaGVyZSB0aGFuIFVyYW51cywgcG9sYXIgZmVhdHVyZXMgLS0+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iOTAiIGZpbGw9InVybCgjbi1iYXNlKSIvPg0KICA8IS0tIEJhbmRpbmcgKG1vcmUgdmlzaWJsZSB0aGFuIFVyYW51cykgLS0+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iODYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzE4NzhiMCIgc3Ryb2tlLXdpZHRoPSI0IiBvcGFjaXR5PSIwLjMiLz4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI3OCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNDBhMGQwIiBzdHJva2Utd2lkdGg9IjMiIG9wYWNpdHk9IjAuMjUiLz4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI3MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTg3OGIwIiBzdHJva2Utd2lkdGg9IjMuNSIgb3BhY2l0eT0iMC4zIi8+DQogIDxjaXJjbGUgY3g9IjEwMCIgY3k9IjEwMCIgcj0iNjIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzM4YTBjOCIgc3Ryb2tlLXdpZHRoPSIyLjUiIG9wYWNpdHk9IjAuMjUiLz4NCiAgPGNpcmNsZSBjeD0iMTAwIiBjeT0iMTAwIiByPSI1NCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTg3OGIwIiBzdHJva2Utd2lkdGg9IjMiIG9wYWNpdHk9IjAuMyIvPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjQ2IiBmaWxsPSJub25lIiBzdHJva2U9IiM0MGEwZDAiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC4yNSIvPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjM4IiBmaWxsPSJub25lIiBzdHJva2U9IiMxODc4YjAiIHN0cm9rZS13aWR0aD0iMi41IiBvcGFjaXR5PSIwLjMiLz4NCiAgPCEtLSBQb2xhciByZWdpb24gKHNvdXRoIHBvbGUgc2VlbiBmcm9tIGFib3ZlLCBzbGlnaHRseSBkYXJrZXIpIC0tPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjIyIiBmaWxsPSIjMTg3MGE4IiBvcGFjaXR5PSIwLjM1Ii8+DQogIDwhLS0gUG9sYXIgdm9ydGV4IC0tPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjEwIiBmaWxsPSIjMTU2OGEwIiBvcGFjaXR5PSIwLjQiLz4NCiAgPHBhdGggZD0iTTk1LDk1IFExMDAsMTAwIDEwNSw5NSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTA2MGEwIiBzdHJva2Utd2lkdGg9IjEuNSIgb3BhY2l0eT0iMC41Ii8+DQogIDxwYXRoIGQ9Ik05NSwxMDUgUTEwMCwxMDAgMTA1LDEwNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTA2MGEwIiBzdHJva2Utd2lkdGg9IjEuNSIgb3BhY2l0eT0iMC41Ii8+DQogIDwhLS0gU3Rvcm0gZmVhdHVyZXMgKE5lcHR1bmUgaGFzIHByb21pbmVudCBzdG9ybXMpIC0tPg0KICA8IS0tIERhcmsgc3BvdCBhbmFsb2cgKHZpc2libGUgaW4gYmFuZHMpIC0tPg0KICA8ZWxsaXBzZSBjeD0iNTUiIGN5PSI3MCIgcng9IjEwIiByeT0iNyIgZmlsbD0iIzBjNTA4OCIgb3BhY2l0eT0iMC41IiB0cmFuc2Zvcm09InJvdGF0ZSgtMTUsNTUsNzApIi8+DQogIDxlbGxpcHNlIGN4PSI1NSIgY3k9IjcwIiByeD0iNyIgcnk9IjQuNSIgZmlsbD0iIzBhNDg3OCIgb3BhY2l0eT0iMC40IiB0cmFuc2Zvcm09InJvdGF0ZSgtMTUsNTUsNzApIi8+DQogIDwhLS0gQnJpZ2h0IGNvbXBhbmlvbiBjbG91ZHMgbmVhciBzdG9ybXMgLS0+DQogIDxlbGxpcHNlIGN4PSI2NSIgY3k9IjY0IiByeD0iNiIgcnk9IjMiIGZpbGw9IiM4OGQwZjAiIG9wYWNpdHk9IjAuNCIgdHJhbnNmb3JtPSJyb3RhdGUoLTIwLDY1LDY0KSIvPg0KICA8IS0tIEFub3RoZXIgc3Rvcm0gLS0+DQogIDxlbGxpcHNlIGN4PSIxNDAiIGN5PSIxMjUiIHJ4PSI4IiByeT0iNSIgZmlsbD0iIzBjNTA4OCIgb3BhY2l0eT0iMC40IiB0cmFuc2Zvcm09InJvdGF0ZSgyNSwxNDAsMTI1KSIvPg0KICA8ZWxsaXBzZSBjeD0iMTQ4IiBjeT0iMTIwIiByeD0iNSIgcnk9IjIuNSIgZmlsbD0iIzgwYzhlOCIgb3BhY2l0eT0iMC4zNSIgdHJhbnNmb3JtPSJyb3RhdGUoMjAsMTQ4LDEyMCkiLz4NCiAgPCEtLSBIaWdoLWFsdGl0dWRlIGNpcnJ1cyBzdHJlYWtzIC0tPg0KICA8cGF0aCBkPSJNMzAsODIgUTUwLDc1IDcyLDc4IFE4NSw4MCA4OCw3NiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNzhjOGU4IiBzdHJva2Utd2lkdGg9IjIiIG9wYWNpdHk9IjAuMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+DQogIDxwYXRoIGQ9Ik0xMTUsNzIgUTEzNSw2OCAxNTUsNzQgUTE3MCw3OCAxNzgsNzIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzc4YzhlOCIgc3Ryb2tlLXdpZHRoPSIxLjgiIG9wYWNpdHk9IjAuMjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KICA8cGF0aCBkPSJNNDAsMTIwIFE2MCwxMTUgODAsMTE4IiBmaWxsPSJub25lIiBzdHJva2U9IiM3OGM4ZTgiIHN0cm9rZS13aWR0aD0iMS41IiBvcGFjaXR5PSIwLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KICA8cGF0aCBkPSJNMTMwLDE0MCBRMTUwLDEzNSAxNjgsMTQwIiBmaWxsPSJub25lIiBzdHJva2U9IiM3MGMwZTAiIHN0cm9rZS13aWR0aD0iMS41IiBvcGFjaXR5PSIwLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPg0KICA8IS0tIFNwaXJhbCBzdHJlYWtzIG5lYXIgcG9sZSAtLT4NCiAgPHBhdGggZD0iTTkwLDgwIFE5NSw4NSAxMDAsODIgUTEwNSw3OCAxMTAsODIiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzU4YjBkOCIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIwLjI1Ii8+DQogIDxwYXRoIGQ9Ik04NSwxMTAgUTkyLDExNSAxMDAsMTEyIFExMDgsMTA5IDExNSwxMTQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzU4YjBkOCIgc3Ryb2tlLXdpZHRoPSIxIiBvcGFjaXR5PSIwLjI1Ii8+DQogIDwhLS0gQXRtb3NwaGVyZSBnbG93IC0tPg0KICA8Y2lyY2xlIGN4PSIxMDAiIGN5PSIxMDAiIHI9IjkwIiBmaWxsPSJub25lIiBzdHJva2U9IiM0OGE4ZTAiIHN0cm9rZS13aWR0aD0iMiIgb3BhY2l0eT0iMC4zIi8+DQo8L3N2Zz4NCg==" x="-7" y="-7" width="14" height="14"/></g>
+        <circle r="6.3" fill="url(#planet-shadow)"/>
+      </g>
+      <!-- Triton (retrograde, r=11px) -->
+      <circle r="11" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <!-- <g class="triton-rot"><circle cx="11" fill="#a8c8d8" r="1.5"/></g> -->
+      <g class="neptune-unspin"><text x="0" y="-12" class="planet-label">Neptune</text></g>
+      </g>
+    </g></g>
+  </g><!-- end solar system group -->
+
+  <!-- Timeline moved to HTML -->
+
+  <!-- ==================== SCALES (log + timeline) ==================== -->
+  <!-- Group origin = Sun = SVG center x=480.
+       2100 tick aligns with Sun (x=0), 2200 aligns with Neptune (x=460). Scale = 4.6px/yr. -->
+  <g class="distance-scale" transform="translate(480, 820)">
+    <!-- Semi-transparent background (covers timeline left-extension + log scale) -->
+    <rect x="-470" y="-18" width="942" height="98" rx="6"
+          fill="#08091a" fill-opacity="0.72" stroke="#223" stroke-width="0.5"/>
+
+    <!-- ── LOG SCALE: static fallback at default s=1; JS regenerates via updateOrbitalScale() ── -->
+    <g id="log-scale-bar">
+    <line x1="0" y1="0" x2="460" y2="0" stroke="#555" stroke-width="1"/>
+    <line x1="0"   y1="-5" x2="0"   y2="5" stroke="#555" stroke-width="1"/>
+    <text x="0"   y="16" class="scale-text">☉</text>
+    <line x1="35"  y1="-3" x2="35"  y2="3" stroke="#555" stroke-width="0.6"/>
+    <line x1="93"  y1="-5" x2="93"  y2="5" stroke="#666" stroke-width="1"/>
+    <text x="93"  y="16" class="scale-text">1 AU</text>
+    <line x1="248" y1="-5" x2="248" y2="5" stroke="#666" stroke-width="1"/>
+    <text x="248" y="16" class="scale-text">5</text>
+    <line x1="316" y1="-5" x2="316" y2="5" stroke="#666" stroke-width="1"/>
+    <text x="316" y="16" class="scale-text">10</text>
+    <line x1="403" y1="-4" x2="403" y2="4" stroke="#555" stroke-width="0.8"/>
+    <text x="403" y="16" class="scale-text">20</text>
+    <line x1="460" y1="-5" x2="460" y2="5" stroke="#666" stroke-width="1"/>
+    <text x="460" y="16" class="scale-text">30</text>
+    <text x="0" y="34" class="scale-title">Distance from Sun (AU, log scale)</text>
+    </g><!-- end #log-scale-bar -->
+
+    <!-- ── TIMELINE (2000–2200, 4.6px/yr, 2100=x=0, 2200=x=460) ── -->
+    <g transform="translate(-460, 60)">
+      <line x1="0" y1="0" x2="920" y2="0" stroke="#444" stroke-width="1"/>
+      <!-- Major ticks every 10 yr (46px) -->
+      <line x1="0"   y1="-5" x2="0"   y2="5" stroke="#555" stroke-width="1"/><text x="0"   y="15" class="scale-text">2000</text>
+      <line x1="46"  y1="-5" x2="46"  y2="5" stroke="#555" stroke-width="1"/><text x="46"  y="15" class="scale-text">2010</text>
+      <line x1="92"  y1="-5" x2="92"  y2="5" stroke="#555" stroke-width="1"/><text x="92"  y="15" class="scale-text">2020</text>
+      <line x1="138" y1="-5" x2="138" y2="5" stroke="#555" stroke-width="1"/><text x="138" y="15" class="scale-text">2030</text>
+      <line x1="184" y1="-5" x2="184" y2="5" stroke="#555" stroke-width="1"/><text x="184" y="15" class="scale-text">2040</text>
+      <line x1="230" y1="-5" x2="230" y2="5" stroke="#555" stroke-width="1"/><text x="230" y="15" class="scale-text">2050</text>
+      <line x1="276" y1="-5" x2="276" y2="5" stroke="#555" stroke-width="1"/><text x="276" y="15" class="scale-text">2060</text>
+      <line x1="322" y1="-5" x2="322" y2="5" stroke="#555" stroke-width="1"/><text x="322" y="15" class="scale-text">2070</text>
+      <line x1="368" y1="-5" x2="368" y2="5" stroke="#555" stroke-width="1"/><text x="368" y="15" class="scale-text">2080</text>
+      <line x1="414" y1="-5" x2="414" y2="5" stroke="#555" stroke-width="1"/><text x="414" y="15" class="scale-text">2090</text>
+      <line x1="460" y1="-6" x2="460" y2="6" stroke="#888" stroke-width="1.2"/><text x="460" y="15" class="scale-text" style="fill:#aaa">2100</text>
+      <line x1="506" y1="-5" x2="506" y2="5" stroke="#555" stroke-width="1"/><text x="506" y="15" class="scale-text">2110</text>
+      <line x1="552" y1="-5" x2="552" y2="5" stroke="#555" stroke-width="1"/><text x="552" y="15" class="scale-text">2120</text>
+      <line x1="598" y1="-5" x2="598" y2="5" stroke="#555" stroke-width="1"/><text x="598" y="15" class="scale-text">2130</text>
+      <line x1="644" y1="-5" x2="644" y2="5" stroke="#555" stroke-width="1"/><text x="644" y="15" class="scale-text">2140</text>
+      <line x1="690" y1="-5" x2="690" y2="5" stroke="#555" stroke-width="1"/><text x="690" y="15" class="scale-text">2150</text>
+      <line x1="736" y1="-5" x2="736" y2="5" stroke="#555" stroke-width="1"/><text x="736" y="15" class="scale-text">2160</text>
+      <line x1="782" y1="-5" x2="782" y2="5" stroke="#555" stroke-width="1"/><text x="782" y="15" class="scale-text">2170</text>
+      <line x1="828" y1="-5" x2="828" y2="5" stroke="#555" stroke-width="1"/><text x="828" y="15" class="scale-text">2180</text>
+      <line x1="874" y1="-5" x2="874" y2="5" stroke="#555" stroke-width="1"/><text x="874" y="15" class="scale-text">2190</text>
+      <line x1="920" y1="-5" x2="920" y2="5" stroke="#555" stroke-width="1"/><text x="920" y="15" class="scale-text">2200</text>
+      <!-- Minor ticks every 5 yr (23px) -->
+      <line x1="23"  y1="-3" x2="23"  y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="69"  y1="-3" x2="69"  y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="115" y1="-3" x2="115" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="161" y1="-3" x2="161" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="207" y1="-3" x2="207" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="253" y1="-3" x2="253" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="299" y1="-3" x2="299" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="345" y1="-3" x2="345" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="391" y1="-3" x2="391" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="437" y1="-3" x2="437" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="483" y1="-3" x2="483" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="529" y1="-3" x2="529" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="575" y1="-3" x2="575" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="621" y1="-3" x2="621" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="667" y1="-3" x2="667" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="713" y1="-3" x2="713" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="759" y1="-3" x2="759" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="805" y1="-3" x2="805" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="851" y1="-3" x2="851" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="897" y1="-3" x2="897" y2="3" stroke="#444" stroke-width="0.5"/>
+      <!-- Animated marker (translateX(0)=year 2000, translateX(920)=year 2200) -->
+      <g class="timeline-marker">
+        <line x1="0" y1="-7" x2="0" y2="7" stroke="#ff6644" stroke-width="1.5"/>
+      </g>
+      <text x="460" y="35" class="scale-title">Timeline (years)</text>
+    </g><!-- end timeline -->
+  </g><!-- end .distance-scale -->
+</svg>
+`;
+
+  // SVG is already inlined in the DOM — no fetch needed (works on file://)
+  (function () {
+    const container = document.getElementById('svg-container');
+    container.innerHTML = INLINE_SVG;
+    inlineSvg = container.querySelector('svg');
+    applyToSvg();
+  })();
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  function applyToSvg() {
+    if (!inlineSvg) return;
+    const svg = inlineSvg;
+    const day      = parseInt(slDay.value);
+    const hour     = parseInt(slHour.value);
+    const min      = parseInt(slMin.value);
+    const exp      = parseFloat(slExp.value);
+    const offset_px = parseInt(slOffset.value);
+
+    // offset in years: base epoch + day×24yr + hour×1yr + min÷60yr
+    const offset = BASE_EPOCH_YEARS + day * 24 + hour + min / 60;
+    svg.classList.add('js-active');
+    svg.style.setProperty('--t', '3600');
+    svg.style.setProperty('--offset', offset.toString());
+
+    // CSS animation-delay is only evaluated at animation start, so changing
+    // --offset has no effect on running animations. Force a full restart by
+    // briefly setting animation-name:none, then removing it.
+    let ovr = document.getElementById('js-anim-override');
+    if (!ovr) {
+      ovr = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+      ovr.id = 'js-anim-override';
+      svg.appendChild(ovr);
+    }
+    ovr.textContent = '* { animation-name: none !important; }';
+    svg.getBoundingClientRect(); // force style recalc / reflow
+    ovr.textContent = '';        // remove → all animations restart with updated --offset
+
+    const fontSize = parseFloat(slFont.value);
+    const planetScale = parseFloat(slPlanet.value);
+    svg.style.setProperty('--clock-font-size', fontSize + 'px');
+    svg.style.setProperty('--planet-scale', planetScale);
+    updateOrbitScale(svg, offset_px, 460, exp);
+    savePrefs(offset_px, exp, fontSize, planetScale);
+
+    // Toggle subtitle
+    const subCss = document.getElementById('title-mode-css');
+    const subJs  = document.getElementById('title-mode-js');
+    if (subCss) subCss.style.display = 'none';
+    if (subJs)  subJs.style.display  = 'inline';
+
+    // Update labels
+    lblDay.textContent    = DAYS[day];
+    lblHour.textContent   = pad(hour);
+    lblMin.textContent    = pad(min);
+    lblExp.textContent    = exp.toFixed(1);
+    lblOffset.textContent = offset_px + 'px';
+    lblFont.textContent   = fontSize + 'px';
+    lblPlanet.textContent = planetScale + '×';
+    display.textContent   = DAYS[day] + ' ' + pad(hour) + ':' + pad(min);
+  }
+
+  [slDay, slHour, slMin, slExp, slOffset, slFont, slPlanet].forEach(s => s.addEventListener('input', applyToSvg));
+
+  document.getElementById('btn-clock').addEventListener('click', function() {
+    const now  = new Date();
+    // JS getDay(): 0=Sun,1=Mon,...,6=Sat → remap to Mon=0..Sun=6
+    const jsDay = now.getDay();
+    const day   = jsDay === 0 ? 6 : jsDay - 1;
+    slDay.value  = day;
+    slHour.value = now.getHours();
+    slMin.value  = now.getMinutes();
+    applyToSvg();
+  });
+
+  // True "Now": set planets to actual current positions using real years-since-J2000
+  document.getElementById('btn-truenow').addEventListener('click', function() {
+    if (!inlineSvg) return;
+    const svg = inlineSvg;
+    const J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
+    const MS_PER_YEAR = 365.25 * 24 * 3600 * 1000;
+    const yearsNow = (Date.now() - J2000_MS) / MS_PER_YEAR;
+    // t = seconds per real year → animation moves at real-time speed (nearly frozen)
+    const T_REALTIME = 31557600;
+
+    svg.classList.add('js-active');
+    svg.style.setProperty('--t', T_REALTIME.toString());
+    svg.style.setProperty('--offset', yearsNow.toString());
+
+    // Force animation restart
+    let ovr = document.getElementById('js-anim-override');
+    if (!ovr) {
+      ovr = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+      ovr.id = 'js-anim-override';
+      svg.appendChild(ovr);
+    }
+    ovr.textContent = '* { animation-name: none !important; }';
+    svg.getBoundingClientRect();
+    ovr.textContent = '';
+
+    const fontSize = parseFloat(slFont.value);
+    svg.style.setProperty('--clock-font-size', fontSize + 'px');
+    svg.style.setProperty('--planet-scale', parseFloat(slPlanet.value));
+    updateOrbitScale(svg, parseInt(slOffset.value), 460, parseFloat(slExp.value));
+
+    const subCss = document.getElementById('title-mode-css');
+    const subJs  = document.getElementById('title-mode-js');
+    if (subCss) subCss.style.display = 'none';
+    if (subJs)  subJs.style.display  = 'inline';
+
+    display.textContent = 'Now • ' + new Date().toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', function() {
+    slOffset.value = PREF_DEFAULTS.px_min;
+    slExp.value    = PREF_DEFAULTS.exponent;
+    slFont.value   = PREF_DEFAULTS.fontSize;
+    slPlanet.value = PREF_DEFAULTS.planetScale;
+    try { localStorage.removeItem(PREFS_KEY); } catch(e) {}
+    applyToSvg();
+  });
+
+  // Set to current time on load
+  (function() {
+    const now   = new Date();
+    const jsDay = now.getDay();
+    slDay.value  = jsDay === 0 ? 6 : jsDay - 1;
+    slHour.value = now.getHours();
+    slMin.value  = now.getMinutes();
+    applyToSvg();
+  })();
+</script>
+</body>
+</html>

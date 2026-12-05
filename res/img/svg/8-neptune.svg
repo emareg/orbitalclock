@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="n-base" cx="0.48" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#50b8e8"/>
+      <stop offset="0.4" stop-color="#2090d0"/>
+      <stop offset="1" stop-color="#1060a0"/>
+    </radialGradient>
+  </defs>
+  <!-- Neptune from above: vivid blue, more active atmosphere than Uranus, polar features -->
+  <circle cx="100" cy="100" r="90" fill="url(#n-base)"/>
+  <!-- Banding (more visible than Uranus) -->
+  <circle cx="100" cy="100" r="86" fill="none" stroke="#1878b0" stroke-width="4" opacity="0.3"/>
+  <circle cx="100" cy="100" r="78" fill="none" stroke="#40a0d0" stroke-width="3" opacity="0.25"/>
+  <circle cx="100" cy="100" r="70" fill="none" stroke="#1878b0" stroke-width="3.5" opacity="0.3"/>
+  <circle cx="100" cy="100" r="62" fill="none" stroke="#38a0c8" stroke-width="2.5" opacity="0.25"/>
+  <circle cx="100" cy="100" r="54" fill="none" stroke="#1878b0" stroke-width="3" opacity="0.3"/>
+  <circle cx="100" cy="100" r="46" fill="none" stroke="#40a0d0" stroke-width="2" opacity="0.25"/>
+  <circle cx="100" cy="100" r="38" fill="none" stroke="#1878b0" stroke-width="2.5" opacity="0.3"/>
+  <!-- Polar region (south pole seen from above, slightly darker) -->
+  <circle cx="100" cy="100" r="22" fill="#1870a8" opacity="0.35"/>
+  <!-- Polar vortex -->
+  <circle cx="100" cy="100" r="10" fill="#1568a0" opacity="0.4"/>
+  <path d="M95,95 Q100,100 105,95" fill="none" stroke="#1060a0" stroke-width="1.5" opacity="0.5"/>
+  <path d="M95,105 Q100,100 105,105" fill="none" stroke="#1060a0" stroke-width="1.5" opacity="0.5"/>
+  <!-- Storm features (Neptune has prominent storms) -->
+  <!-- Dark spot analog (visible in bands) -->
+  <ellipse cx="55" cy="70" rx="10" ry="7" fill="#0c5088" opacity="0.5" transform="rotate(-15,55,70)"/>
+  <ellipse cx="55" cy="70" rx="7" ry="4.5" fill="#0a4878" opacity="0.4" transform="rotate(-15,55,70)"/>
+  <!-- Bright companion clouds near storms -->
+  <ellipse cx="65" cy="64" rx="6" ry="3" fill="#88d0f0" opacity="0.4" transform="rotate(-20,65,64)"/>
+  <!-- Another storm -->
+  <ellipse cx="140" cy="125" rx="8" ry="5" fill="#0c5088" opacity="0.4" transform="rotate(25,140,125)"/>
+  <ellipse cx="148" cy="120" rx="5" ry="2.5" fill="#80c8e8" opacity="0.35" transform="rotate(20,148,120)"/>
+  <!-- High-altitude cirrus streaks -->
+  <path d="M30,82 Q50,75 72,78 Q85,80 88,76" fill="none" stroke="#78c8e8" stroke-width="2" opacity="0.3" stroke-linecap="round"/>
+  <path d="M115,72 Q135,68 155,74 Q170,78 178,72" fill="none" stroke="#78c8e8" stroke-width="1.8" opacity="0.25" stroke-linecap="round"/>
+  <path d="M40,120 Q60,115 80,118" fill="none" stroke="#78c8e8" stroke-width="1.5" opacity="0.2" stroke-linecap="round"/>
+  <path d="M130,140 Q150,135 168,140" fill="none" stroke="#70c0e0" stroke-width="1.5" opacity="0.2" stroke-linecap="round"/>
+  <!-- Spiral streaks near pole -->
+  <path d="M90,80 Q95,85 100,82 Q105,78 110,82" fill="none" stroke="#58b0d8" stroke-width="1" opacity="0.25"/>
+  <path d="M85,110 Q92,115 100,112 Q108,109 115,114" fill="none" stroke="#58b0d8" stroke-width="1" opacity="0.25"/>
+  <!-- Atmosphere glow -->
+  <circle cx="100" cy="100" r="90" fill="none" stroke="#48a8e0" stroke-width="2" opacity="0.3"/>
+</svg>

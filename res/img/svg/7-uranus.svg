@@ -1,0 +1,62 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="u-base" cx="0.44" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#b0e4f0"/>
+      <stop offset="0.35" stop-color="#78c8e0"/>
+      <stop offset="0.7" stop-color="#4ca0c8"/>
+      <stop offset="1" stop-color="#3080a8"/>
+    </radialGradient>
+    <radialGradient id="u-limb" cx="0.5" cy="0.5" r="0.5" gradientUnits="objectBoundingBox">
+      <stop offset="0.7" stop-color="#000" stop-opacity="0"/>
+      <stop offset="0.92" stop-color="#1a4060" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#103050" stop-opacity="0.45"/>
+    </radialGradient>
+    <clipPath id="u-clip"><circle cx="100" cy="100" r="89"/></clipPath>
+    <style>
+      @keyframes u-spin {
+        from { transform: translateX(0); }
+        to   { transform: translateX(-180px); }
+      }
+      .u-features { animation: u-spin 8s linear infinite; }
+    </style>
+  </defs>
+  <circle cx="100" cy="100" r="90" fill="url(#u-base)"/>
+  <g clip-path="url(#u-clip)">
+    <g class="u-features">
+      <!-- Copy A: all coords = 100 + (orig - 100)*1.2, pattern width 180px -->
+      <g>
+        <ellipse cx="82" cy="37.6" rx="60" ry="8.4" fill="#58a8c0" opacity="0.22"/>
+        <ellipse cx="94" cy="61.6" rx="66" ry="7.2" fill="#3890a8" opacity="0.25"/>
+        <ellipse cx="76" cy="100" rx="57.6" ry="6" fill="#4898b0" opacity="0.18"/>
+        <ellipse cx="106" cy="127.6" rx="62.4" ry="7.8" fill="#3890a8" opacity="0.24"/>
+        <ellipse cx="76" cy="160.8" rx="54" ry="8.4" fill="#58a8c0" opacity="0.2"/>
+        <path d="M16,64 Q46,55.6 82,61.6" fill="none" stroke="#d0f0f8" stroke-width="2.6" stroke-linecap="round" opacity="0.35"/>
+        <path d="M40,80.8 Q68.4,73.6 112,79.6" fill="none" stroke="#c8ecf4" stroke-width="2.2" stroke-linecap="round" opacity="0.28"/>
+        <path d="M28,74.4 Q73.6,63.6 110.4,72" fill="none" stroke="#d0f0f8" stroke-width="2.4" stroke-linecap="round" opacity="0.3"/>
+        <ellipse cx="94" cy="94" rx="12" ry="8.4" fill="#2878a0" opacity="0.3"/>
+        <ellipse cx="94" cy="94" rx="7.2" ry="4.8" fill="#206888" opacity="0.25"/>
+        <ellipse cx="82" cy="182.4" rx="36" ry="12" fill="#b8ecf4" opacity="0.25"/>
+        <circle cx="46" cy="136" r="6" fill="#c8f0f8" opacity="0.3"/>
+        <circle cx="112" cy="46.4" r="4.8" fill="#c0ecf4" opacity="0.25"/>
+      </g>
+      <!-- Copy B (180px offset) -->
+      <g transform="translate(180,0)">
+        <ellipse cx="82" cy="37.6" rx="60" ry="8.4" fill="#58a8c0" opacity="0.22"/>
+        <ellipse cx="94" cy="61.6" rx="66" ry="7.2" fill="#3890a8" opacity="0.25"/>
+        <ellipse cx="76" cy="100" rx="57.6" ry="6" fill="#4898b0" opacity="0.18"/>
+        <ellipse cx="106" cy="127.6" rx="62.4" ry="7.8" fill="#3890a8" opacity="0.24"/>
+        <ellipse cx="76" cy="160.8" rx="54" ry="8.4" fill="#58a8c0" opacity="0.2"/>
+        <path d="M16,64 Q46,55.6 82,61.6" fill="none" stroke="#d0f0f8" stroke-width="2.6" stroke-linecap="round" opacity="0.35"/>
+        <path d="M40,80.8 Q68.4,73.6 112,79.6" fill="none" stroke="#c8ecf4" stroke-width="2.2" stroke-linecap="round" opacity="0.28"/>
+        <path d="M28,74.4 Q73.6,63.6 110.4,72" fill="none" stroke="#d0f0f8" stroke-width="2.4" stroke-linecap="round" opacity="0.3"/>
+        <ellipse cx="94" cy="94" rx="12" ry="8.4" fill="#2878a0" opacity="0.3"/>
+        <ellipse cx="94" cy="94" rx="7.2" ry="4.8" fill="#206888" opacity="0.25"/>
+        <ellipse cx="82" cy="182.4" rx="36" ry="12" fill="#b8ecf4" opacity="0.25"/>
+        <circle cx="46" cy="136" r="6" fill="#c8f0f8" opacity="0.3"/>
+        <circle cx="112" cy="46.4" r="4.8" fill="#c0ecf4" opacity="0.25"/>
+      </g>
+    </g>
+  </g>
+  <circle cx="100" cy="100" r="90" fill="url(#u-limb)"/>
+  <circle cx="100" cy="100" r="90" fill="none" stroke="#90d8ec" stroke-width="1.2" opacity="0.3"/>
+</svg>

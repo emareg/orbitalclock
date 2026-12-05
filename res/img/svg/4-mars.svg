@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    <radialGradient id="ma-base" cx="0.48" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#e8b090"/>
+      <stop offset="0.4" stop-color="#d08050"/>
+      <stop offset="1" stop-color="#a05030"/>
+    </radialGradient>
+    <radialGradient id="ma-ice" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.4" stop-color="#f0e8e0"/>
+      <stop offset="1" stop-color="#d0b8a0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Mars from above North Pole: polar ice cap, Vastitas Borealis, canyon hints -->
+  <circle cx="100" cy="100" r="90" fill="url(#ma-base)"/>
+  <!-- Dark lowland regions (Vastitas Borealis surrounding pole) -->
+  <circle cx="100" cy="95" r="55" fill="#a06040" opacity="0.4"/>
+  <!-- Surface terrain variation -->
+  <ellipse cx="70" cy="130" rx="35" ry="20" fill="#c07848" opacity="0.35"/>
+  <ellipse cx="140" cy="120" rx="25" ry="30" fill="#b87050" opacity="0.3"/>
+  <ellipse cx="55" cy="80" rx="20" ry="15" fill="#c88060" opacity="0.25"/>
+  <!-- Olympus Mons (visible as dark circle, lower-left) -->
+  <circle cx="52" cy="135" r="14" fill="#b06838" opacity="0.5"/>
+  <circle cx="52" cy="135" r="8" fill="#a06030" opacity="0.4"/>
+  <circle cx="52" cy="135" r="3" fill="#905028" opacity="0.5"/>
+  <!-- Tharsis bulge volcanoes -->
+  <circle cx="42" cy="115" r="5" fill="#b06838" opacity="0.4"/>
+  <circle cx="55" cy="108" r="4.5" fill="#b06838" opacity="0.4"/>
+  <circle cx="48" cy="120" r="4" fill="#b06838" opacity="0.35"/>
+  <!-- Valles Marineris hint (canyon system, visible at edge) -->
+  <path d="M45,145 Q65,148 85,150 Q100,150 115,146" fill="none" stroke="#8a4828" stroke-width="2.5" opacity="0.45" stroke-linecap="round"/>
+  <path d="M50,148 Q70,152 90,153" fill="none" stroke="#7a3820" stroke-width="1.5" opacity="0.3" stroke-linecap="round"/>
+  <!-- Polar ice cap (prominent white cap at North Pole) -->
+  <circle cx="100" cy="95" r="28" fill="url(#ma-ice)" opacity="0.9"/>
+  <ellipse cx="100" cy="92" rx="22" ry="20" fill="white" opacity="0.8"/>
+  <!-- Ice cap spiral pattern (dark troughs in the ice) -->
+  <path d="M88,82 Q95,88 100,92 Q108,88 112,82" fill="none" stroke="#c8a888" stroke-width="1.5" opacity="0.4"/>
+  <path d="M82,90 Q90,98 100,100 Q112,98 118,90" fill="none" stroke="#c8a888" stroke-width="1.5" opacity="0.35"/>
+  <path d="M85,100 Q92,106 100,108 Q110,106 115,100" fill="none" stroke="#c8a888" stroke-width="1.2" opacity="0.3"/>
+  <!-- Dust regions -->
+  <ellipse cx="145" cy="75" rx="18" ry="12" fill="#d8a878" opacity="0.25" transform="rotate(15,145,75)"/>
+  <ellipse cx="60" cy="60" rx="15" ry="10" fill="#d0a070" opacity="0.2" transform="rotate(-10,60,60)"/>
+  <!-- Thin atmosphere -->
+  <circle cx="100" cy="100" r="90" fill="none" stroke="#e8a878" stroke-width="1.5" opacity="0.25"/>
+</svg>

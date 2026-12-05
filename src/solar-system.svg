@@ -1,0 +1,710 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 960 960" width="960" height="960">
+  <defs>
+    <radialGradient id="sun-grad" cx="0.5" cy="0.5" r="0.759" gradientTransform="matrix(0.78,-0.626,0.626,0.78,-0.203,0.423)" gradientUnits="objectBoundingBox">
+      <stop offset="0" stop-color="#f7df5d"/>
+      <stop offset="1" stop-color="#ffb715"/>
+    </radialGradient>
+    <radialGradient id="bg-grad" cx="480" cy="480" r="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#0c1035"/>
+      <stop offset="0.6" stop-color="#080820"/>
+      <stop offset="1" stop-color="#040412"/>
+    </radialGradient>
+    <filter id="sun-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" />
+    </filter>
+    <filter id="star-blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="0.6" />
+    </filter>
+    <!-- Planet shadow: sun is always at -x in local coords, so darken the +x half -->
+    <linearGradient id="planet-shadow" gradientUnits="objectBoundingBox" x1="0" y1="0.5" x2="1" y2="0.5">
+      <stop offset="0" stop-color="#000" stop-opacity="0"/>
+      <stop offset="0.1" stop-color="#000" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#000" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.8"/>
+    </linearGradient>
+    <!-- Saturn ring clipping: top half = behind planet, bottom half = in front -->
+    <clipPath id="saturn-ring-back"><rect x="-18" y="-17" width="36" height="17"/></clipPath>
+    <clipPath id="saturn-ring-front"><rect x="-18" y="0"   width="36" height="17"/></clipPath>
+    <!-- Trail gradients: fade from planet color (at planet) to transparent (tail end) -->
+    <!-- Gradient oriented for ~20% arc trailing CCW from 3-o'clock position -->
+    <linearGradient id="trail-mercury" gradientUnits="userSpaceOnUse" x1="64" y1="0" x2="20" y2="-61">
+      <stop offset="0" stop-color="#7886b5" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#7886b5" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-venus" gradientUnits="userSpaceOnUse" x1="95" y1="0" x2="29" y2="-90">
+      <stop offset="0" stop-color="#f5871e" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#f5871e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-earth" gradientUnits="userSpaceOnUse" x1="115" y1="0" x2="36" y2="-109">
+      <stop offset="0" stop-color="#87dcff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#87dcff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-mars" gradientUnits="userSpaceOnUse" x1="147" y1="0" x2="45" y2="-140">
+      <stop offset="0" stop-color="#f04729" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#f04729" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-jupiter" gradientUnits="userSpaceOnUse" x1="262" y1="0" x2="81" y2="-249">
+      <stop offset="0" stop-color="#ccb294" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ccb294" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-saturn" gradientUnits="userSpaceOnUse" x1="328" y1="0" x2="101" y2="-312">
+      <stop offset="0" stop-color="#fdb97e" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#fdb97e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-uranus" gradientUnits="userSpaceOnUse" x1="408" y1="0" x2="126" y2="-388">
+      <stop offset="0" stop-color="#4482c3" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#4482c3" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="trail-neptune" gradientUnits="userSpaceOnUse" x1="460" y1="0" x2="134" y2="-441">
+      <stop offset="0" stop-color="#0093b9" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#0093b9" stop-opacity="0"/>
+    </linearGradient>
+    <style>
+      /* === Animation speed variable ===
+         --t = Earth orbital period in seconds.
+         CSS default: 12  (1 second = 1 month → fast preview 2000–2200)
+         JS override: 3600 (1 hour = 1 year → wall-clock mode)
+         All other periods are ratios of Earth's period.
+      */
+      /* --t  = Earth orbital period in seconds (12 = fast, 3600 = clock)
+         --offset = years elapsed since J2000 to the displayed moment.
+                    CSS default 8.625 = 2008-08-14.
+                    JS sets this to 8.625 + current 12h clock hours.
+         Each planet delay = -(J2000_longitude_fraction × period + offset)  */
+      /* ===================================================================
+         CONFIG VARIABLES — tweak these to change the visual appearance.
+         --orbit-color    : stroke color of orbit circles
+         --orbit-width    : stroke width of orbit circles
+         --planet-scale   : uniform scale multiplier for planet bodies (1 = default)
+         --clock-font-size: font size for clock-dial labels (hours, days)
+         --log-strength   : scale compression.
+                            0   → linear  (inner system visible, outer spread out)
+                            1   → default (matches current SVG orbit positions)
+                            >1  → stronger log compression of outer planets
+                            Formula: x(AU) = 460 × ln(1+AU·s) / ln(1+30.07·s)
+         =================================================================== */
+      svg {
+        --t: 12; --offset: 8.625;
+        --orbit-color:     #333;
+        --orbit-width:     0.5;
+        --planet-scale:    1;
+        --clock-font-size: 11px;
+        --log-strength:    3;
+      }
+
+      .orbit-circle    { stroke: var(--orbit-color); stroke-width: var(--orbit-width); }
+      .planet-body     { transform-box: fill-box; transform-origin: center; transform: scale(var(--planet-scale)); }
+      .clock-symbols text { font-size: var(--clock-font-size); }
+
+      @keyframes timeline-sweep {
+        from { transform: translateX(0); }
+        to   { transform: translateX(920px); }
+      }
+      .timeline-marker {
+        animation: timeline-sweep calc(200 * var(--t) * 1s) linear infinite;
+        animation-delay: calc(-1 * var(--offset) * var(--t) * 1s);
+      }
+
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+      }
+      @keyframes unspin {
+        from { transform: rotate(56.3deg); }
+        to   { transform: rotate(-303.7deg); }
+      }
+      @keyframes spin-reverse {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(-360deg); }
+      }
+
+      /* Planet orbits: delay = -(lon_frac×period + offset) × --t */
+      .mercury-rot { animation: spin calc(0.241 * var(--t) * 1s) linear infinite; animation-delay: calc((-0.1689 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .venus-rot   { animation: spin calc(0.615 * var(--t) * 1s) linear infinite; animation-delay: calc((-0.3109 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .earth-rot   { animation: spin calc(1.0 * var(--t) * 1s) linear infinite;   animation-delay: calc((-0.2791 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .mars-rot    { animation: spin calc(1.881 * var(--t) * 1s) linear infinite; animation-delay: calc((-1.8567 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .jupiter-rot { animation: spin calc(11.86 * var(--t) * 1s) linear infinite; animation-delay: calc((-1.1333 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .saturn-rot  { animation: spin calc(29.46 * var(--t) * 1s) linear infinite; animation-delay: calc((-4.0867 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .uranus-rot  { animation: spin calc(84.01 * var(--t) * 1s) linear infinite; animation-delay: calc((-73.0967 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .neptune-rot { animation: spin calc(164.8 * var(--t) * 1s) linear infinite; animation-delay: calc((-139.5692 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+
+      /* Counter-rotation for labels to stay upright */
+      .mercury-unspin { animation: unspin calc(0.241 * var(--t) * 1s) linear infinite; animation-delay: calc((-0.1689 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .venus-unspin   { animation: unspin calc(0.615 * var(--t) * 1s) linear infinite; animation-delay: calc((-0.3109 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .earth-unspin   { animation: unspin calc(1.0 * var(--t) * 1s) linear infinite;   animation-delay: calc((-0.2791 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .mars-unspin    { animation: unspin calc(1.881 * var(--t) * 1s) linear infinite; animation-delay: calc((-1.8567 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .jupiter-unspin { animation: unspin calc(11.86 * var(--t) * 1s) linear infinite; animation-delay: calc((-1.1333 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .saturn-unspin  { animation: unspin calc(29.46 * var(--t) * 1s) linear infinite; animation-delay: calc((-4.0867 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .uranus-unspin  { animation: unspin calc(84.01 * var(--t) * 1s) linear infinite; animation-delay: calc((-73.0967 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+      .neptune-unspin { animation: unspin calc(164.8 * var(--t) * 1s) linear infinite; animation-delay: calc((-139.5692 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+
+      /* Moon orbits */
+      .moon-rot     { animation: spin calc(0.07483 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .io-rot       { animation: spin calc(0.00483 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .europa-rot   { animation: spin calc(0.00975 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .ganymede-rot { animation: spin calc(0.01958 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .callisto-rot { animation: spin calc(0.04567 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .titan-rot    { animation: spin calc(0.04367 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .triton-rot   { animation: spin-reverse calc(0.01608 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+
+      /* Planet axial spin (sidereal rotation periods in years) */
+      .mercury-spin { animation: spin calc(0.16055 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .venus-spin   { animation: spin-reverse calc(0.6653 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .earth-spin   { animation: spin calc(0.002730 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .mars-spin    { animation: spin calc(0.002809 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .jupiter-spin { animation: spin calc(0.001132 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .saturn-spin  { animation: spin calc(0.001216 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .uranus-spin  { animation: spin-reverse calc(0.001967 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+      .neptune-spin { animation: spin calc(0.001838 * var(--t) * 1s) linear infinite; transform-origin: 0 0; }
+
+      /* Hour dial correction: compensates for Jupiter's 11.86yr ≠ 12yr.
+         Drift = 360° × (12-11.86)/(12×11.86) per 12h ≈ 4.25°/12h.
+         Full correction revolution = 1016.57 years.
+         Phase constant 65.37yr: at offset=8.625, correction only reaches 273.1°;
+         Jupiter sits at 296.2° → gap = 23.15° = 65.37/1016.57 × 360° → add 65.37yr to delay.
+         Expressed in years so it scales with --t and works at any speed. */
+      .hour-dial-rot { animation: spin calc(1016.57 * var(--t) * 1s) linear infinite; animation-delay: calc((-65.37 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+
+      /* Week dial correction: Neptune=164.8yr, ideal=168yr, drift=3.2yr/orbit.
+         Full correction = 164.8×168/3.2 = 8652yr.
+         Phase constant 1277yr: at offset=8.625 Mon (at top, 270°) needs +53.5° to reach
+         Neptune's position (323.5°) → 53.5/360×8652 = 1277yr added to delay. */
+      .week-dial-rot { animation: spin calc(8652 * var(--t) * 1s) linear infinite; animation-delay: calc((-1277 - var(--offset)) * var(--t) * 1s); transform-origin: 0 0; }
+
+      /* Visibility: CSS-only mode vs JS clock mode */
+      .clock-symbols { display: none; }
+      .js-only  { display: none; }
+      .css-only { }
+      svg.js-active .clock-symbols { display: block; }
+      svg.js-active .js-only  { display: inline; }
+      svg.js-active .css-only { display: none; }
+
+      /* Clock hands (only in JS mode) */
+      .clock-hand { display: none; }
+      svg.js-active .clock-hand { display: block; }
+
+      .planet-label {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        fill: #aaa;
+        text-anchor: middle;
+        opacity: 0;
+        transition: opacity 0.2s;
+        pointer-events: none;
+      }
+      .planet-group:hover .planet-label {
+        opacity: 1;
+      }
+      .hover-target {
+        fill: transparent;
+        pointer-events: all;
+      }
+      /* Distance scale: hidden by default, shown on any planet hover */
+      .distance-scale {
+        opacity: 0;
+        transition: opacity 0.3s;
+        pointer-events: none;
+      }
+      svg:has(.planet-group:hover) .distance-scale,
+      svg.planet-hovered .distance-scale {
+        opacity: 1;
+      }
+      .scale-text {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 12px;
+        fill: #888;
+        text-anchor: middle;
+      }
+      .scale-title {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        font-size: 13px;
+        fill: #aaa;
+        text-anchor: start;
+      }
+    </style>
+  </defs>
+
+  <!-- Background with gradient -->
+  <rect width="960" height="960" fill="url(#bg-grad)"/>
+
+  <!-- ==================== SOLAR SYSTEM  ==================== -->
+  <g transform="translate(480,480) rotate(-56.3)">
+    <!-- Orbit circles (thin gray) -->
+    <circle cx="-1.8" cy="-8.0"   r="40"    fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="0.3"  cy="-0.4"   r="78.1"  fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="0.4"  cy="-1.7"   r="102.4" fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="-11.8" cy="5.3"   r="137.9" fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="-12.2" cy="-3.3"  r="260.8" fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="0.7"  cy="-17.7"  r="327.7" fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="19.0" cy="-3.0"   r="407.8" fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+    <circle cx="-2.8" cy="-2.8"   r="460"   fill="none" class="orbit-circle" stroke="#333" stroke-width="0.5"/>
+
+    <!-- ====== JUPITER ORBIT CLOCK (hours) ====== -->
+    <!-- Dial period = Jupiter year; delay phase-shifted so "12" tracks Jupiter for any offset -->
+    <g transform="translate(-12.2,-3.3)"><g class="hour-dial-rot">
+    <g id="hour-symbols" class="clock-symbols" opacity="0.8">
+      <!-- Clean frame: "12" at top (0,-r), 30° clockwise steps. r_dot=260.8, r_text=275.8 -->
+        <!-- "12" at 270° (top) -->
+        <circle cx="0" cy="-260.8" r="4" fill="white"/>
+        <text x="0" y="-275.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">12</text>
+        <!-- "1" at 300° -->
+        <circle cx="130.4" cy="-225.9" r="2" fill="white"/>
+        <text x="137.9" y="-238.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">1</text>
+        <!-- "2" at 330° -->
+        <circle cx="225.9" cy="-130.4" r="2" fill="white"/>
+        <text x="238.8" y="-137.9" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">2</text>
+        <!-- "3" at 0° -->
+        <circle cx="260.8" cy="0" r="2" fill="white"/>
+        <text x="275.8" y="0" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">3</text>
+        <!-- "4" at 30° -->
+        <circle cx="225.9" cy="130.4" r="2" fill="white"/>
+        <text x="238.8" y="137.9" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">4</text>
+        <!-- "5" at 60° -->
+        <circle cx="130.4" cy="225.9" r="2" fill="white"/>
+        <text x="137.9" y="238.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">5</text>
+        <!-- "6" at 90° -->
+        <circle cx="0" cy="260.8" r="2" fill="white"/>
+        <text x="0" y="275.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">6</text>
+        <!-- "7" at 120° -->
+        <circle cx="-130.4" cy="225.9" r="2" fill="white"/>
+        <text x="-137.9" y="238.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">7</text>
+        <!-- "8" at 150° -->
+        <circle cx="-225.9" cy="130.4" r="2" fill="white"/>
+        <text x="-238.8" y="137.9" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">8</text>
+        <!-- "9" at 180° -->
+        <circle cx="-260.8" cy="0" r="2" fill="white"/>
+        <text x="-275.8" y="0" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">9</text>
+        <!-- "10" at 210° -->
+        <circle cx="-225.9" cy="-130.4" r="2" fill="white"/>
+        <text x="-238.8" y="-137.9" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">10</text>
+        <!-- "11" at 240° -->
+        <circle cx="-130.4" cy="-225.9" r="2" fill="white"/>
+        <text x="-137.9" y="-238.8" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">11</text>
+    </g>
+    </g></g>
+
+    <!-- ====== NEPTUNE ORBIT CLOCK (days of week) ====== -->
+    <!-- Dial rotates once per 168yr (ideal week), correction period 8652yr -->
+    <!-- Content coords = world + pivot(2.8,2.8), so rotation around origin = rotation around pivot -->
+    <g transform="translate(-2.8,-2.8)"><g class="week-dial-rot">
+    <g id="week-symbols" class="clock-symbols" opacity="0.7">
+      <!-- Clean frame: Mon at top (0,-r), 360°/7 ≈ 51.43° clockwise steps. r_dot=460, r_text=442 -->
+      <!-- Mon: 270° -->
+      <circle cx="0" cy="-460" r="3" fill="white"/>
+      <text x="0" y="-442" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Mon</text>
+      <!-- Tue: 321.43° -->
+      <circle cx="359.6" cy="-286.8" r="2" fill="white"/>
+      <text x="345.6" y="-275.6" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Tue</text>
+      <!-- Wed: 12.86° -->
+      <circle cx="448.5" cy="102.4" r="2" fill="white"/>
+      <text x="430.9" y="98.4" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Wed</text>
+      <!-- Thu: 64.29° -->
+      <circle cx="199.6" cy="414.4" r="2" fill="white"/>
+      <text x="191.8" y="398.2" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Thu</text>
+      <!-- Fri: 115.71° -->
+      <circle cx="-199.6" cy="414.4" r="2" fill="white"/>
+      <text x="-191.8" y="398.2" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Fri</text>
+      <!-- Sat: 167.14° -->
+      <circle cx="-448.5" cy="102.4" r="2" fill="white"/>
+      <text x="-430.9" y="98.4" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Sat</text>
+      <!-- Sun: 218.57° -->
+      <circle cx="-359.6" cy="-286.8" r="2" fill="white"/>
+      <text x="-345.6" y="-275.6" font-family="Segoe UI, Arial" font-size="11" fill="#aaa" text-anchor="middle" dominant-baseline="central">Sun</text>
+    </g>
+    </g></g>
+
+    <!-- ====== EARTH ORBIT CLOCK (minutes) ====== -->
+    <g id="min-symbols" class="clock-symbols" opacity="0.6">
+      <!-- 5-minute dots ON Earth orbit (r=102.4, centre 0.4,-1.7). Text at r=115.4 -->
+      <circle cx="85.8" cy="-58.3" r="3" fill="#fff"/>
+      <circle cx="102.6" cy="-8.0" r="1.5" fill="white"/>
+      <circle cx="92.1" cy="44.0" r="1.5" fill="white"/>
+      <circle cx="56.9" cy="83.7" r="1.5" fill="white"/>
+      <circle cx="6.7" cy="100.5" r="1.5" fill="white"/>
+      <circle cx="-45.3" cy="90.0" r="1.5" fill="white"/>
+      <circle cx="-85.0" cy="54.8" r="1.5" fill="white"/>
+      <circle cx="-101.8" cy="4.6" r="1.5" fill="white"/>
+      <circle cx="-91.3" cy="-47.4" r="1.5" fill="white"/>
+      <circle cx="-56.1" cy="-87.1" r="1.5" fill="white"/>
+      <circle cx="-5.8" cy="-103.9" r="1.5" fill="white"/>
+      <circle cx="46.1" cy="-93.3" r="1.5" fill="white"/>
+      <!-- Quarter labels (0, 15, 30, 45) at r=115.4 -->
+      <text x="96.6" y="-65.4" transform="rotate(56.3,96.6,-65.4)" font-family="Segoe UI, Arial" font-size="10" fill="#888" text-anchor="middle" dominant-baseline="central">0</text>
+      <text x="64.1" y="94.5" transform="rotate(56.3,64.1,94.5)" font-family="Segoe UI, Arial" font-size="10" fill="#888" text-anchor="middle" dominant-baseline="central">15</text>
+      <text x="-95.8" y="62.0" transform="rotate(56.3,-95.8,62.0)" font-family="Segoe UI, Arial" font-size="10" fill="#888" text-anchor="middle" dominant-baseline="central">30</text>
+      <text x="-63.3" y="-97.9" transform="rotate(56.3,-63.3,-97.9)" font-family="Segoe UI, Arial" font-size="10" fill="#888" text-anchor="middle" dominant-baseline="central">45</text>
+    </g>
+
+    <!-- ====== CLOCK HANDS ====== -->
+    <!-- Earth hand (minute): rotates around Earth orbit center (0.4,-1.7), from r=116 to r=187 -->
+    <g transform="translate(0.4,-1.7)"><g class="clock-hand earth-rot">
+      <line x1="116" y1="0" x2="187" y2="0" stroke="#87dcff" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>
+      <circle cx="187" cy="0" r="2.5" fill="#87dcff" opacity="0.7"/>
+    </g></g>
+    <!-- Jupiter hand (hour): rotates around Jupiter orbit center (-12.2,-3.3), from r=170 to r=219 -->
+    <g transform="translate(-12.2,-3.3)"><g class="clock-hand jupiter-rot">
+      <line x1="170" y1="0" x2="219" y2="0" stroke="#ccb294" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+      <circle cx="219" cy="0" r="3" fill="#ccb294" opacity="0.7"/>
+    </g></g>
+
+    <!-- Sun (80% scale) -->
+    <circle r="16" fill="#ffd800" opacity="0.5" filter="url(#sun-glow)"/>
+    <circle r="11" fill="#ffd800"/>
+    <circle r="9" fill="url(#sun-grad)"/>
+
+    <!-- ====== MERCURY (r=40, e=0.206, offset=-1.8,-8.0) ====== -->
+    <g transform="translate(-1.8,-8.0)"><g class="mercury-rot">
+      <circle r="40" fill="none" stroke="url(#trail-mercury)" stroke-width="2.5" stroke-dasharray="50.3 201.1" stroke-dashoffset="50.3" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(40,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="mercury-spin"><image href="../res/img/svg/1-mercury.svg" x="-4" y="-4" width="8" height="8"/></g>
+        <circle r="3.6" fill="url(#planet-shadow)"/>
+      </g>
+      <g class="mercury-unspin"><text x="0" y="-12" class="planet-label">Mercury</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== VENUS (r=78.1, e=0.007, offset=0.3,-0.4) ====== -->
+    <g transform="translate(0.3,-0.4)"><g class="venus-rot">
+      <circle r="78.1" fill="none" stroke="url(#trail-venus)" stroke-width="2.5" stroke-dasharray="98.1 392.4" stroke-dashoffset="98.1" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(78.1,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="venus-spin"><image href="../res/img/svg/2-venus.svg" x="-6" y="-6" width="12" height="12"/></g>
+        <circle r="5.4" fill="url(#planet-shadow)"/>
+      </g>
+      <g class="venus-unspin"><text x="0" y="-12" class="planet-label">Venus</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== EARTH (r=102.4, e=0.017, offset=0.4,-1.7) ====== -->
+    <g transform="translate(0.4,-1.7)"><g class="earth-rot">
+      <circle r="102.4" fill="none" stroke="url(#trail-earth)" stroke-width="2.5" stroke-dasharray="128.5 514.1" stroke-dashoffset="128.5" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(102.4,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="earth-spin"><image href="../res/img/svg/3-earth.svg" x="-6.5" y="-6.5" width="13" height="13"/></g>
+        <circle r="5.85" fill="url(#planet-shadow)"/>
+      </g>
+      <!-- Moon (r=10px) -->
+      <circle r="10" fill="none" stroke="#555" stroke-width="0.5" opacity="0.8"/>
+      <g class="moon-rot"><circle cx="10" fill="#ccc" r="1.5"/></g>
+      <g class="earth-unspin"><text x="0" y="-12" class="planet-label">Earth</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== MARS (r=137.9, e=0.093, offset=-11.8,5.3) ====== -->
+    <g transform="translate(-11.8,5.3)"><g class="mars-rot">
+      <circle r="137.9" fill="none" stroke="url(#trail-mars)" stroke-width="2.5" stroke-dasharray="173.0 692.0" stroke-dashoffset="173.0" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(137.9,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="mars-spin"><image href="../res/img/svg/4-mars.svg" x="-5" y="-5" width="10" height="10"/></g>
+        <circle r="4.5" fill="url(#planet-shadow)"/>
+      </g>
+      <g class="mars-unspin"><text x="0" y="-12" class="planet-label">Mars</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== JUPITER (r=260.8, e=0.048, offset=-12.2,-3.3) ====== -->
+    <g transform="translate(-12.2,-3.3)"><g class="jupiter-rot">
+      <circle r="260.8" fill="none" stroke="url(#trail-jupiter)" stroke-width="3" stroke-dasharray="327.3 1309.3" stroke-dashoffset="327.3" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(260.8,0)">
+      <circle r="14" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="jupiter-spin"><image href="../res/img/svg/5-jupiter.svg" x="-12" y="-12" width="24" height="24"/></g>
+        <circle r="10.8" fill="url(#planet-shadow)"/>
+      </g>
+      <!-- Galilean moons -->
+      <circle r="8" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <circle r="11" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <circle r="15" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <circle r="20" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <g class="io-rot"><circle cx="8" fill="#e8d44d" r="1.2"/></g>
+      <g class="europa-rot"><circle cx="11" fill="#c8b89a" r="1.3"/></g>
+      <g class="ganymede-rot"><circle cx="15" fill="#a0a5aa" r="2" /></g>
+      <g class="callisto-rot"><circle cx="20" fill="#7a6e5d" r="1.8"/></g>
+      <g class="jupiter-unspin"><text x="0" y="-14" class="planet-label">Jupiter</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== SATURN (r=327.7, e=0.054, offset=0.7,-17.7) ====== -->
+    <g transform="translate(0.7,-17.7)"><g class="saturn-rot">
+      <circle r="327.7" fill="none" stroke="url(#trail-saturn)" stroke-width="3" stroke-dasharray="411.4 1645.5" stroke-dashoffset="411.4" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(327.7,0)">
+      <circle r="12" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <!-- Saturn rings: back half (behind planet) -->
+        <!-- Arc endpoints are the exact y=0 crossings: x0 = sqrt(2)*rx*ry/sqrt(rx²+ry²) -->
+        <g clip-path="url(#saturn-ring-back)">
+          <path d="M 15.9,0 A 19 14 45 0 1 -15.9,0 A 19 14 45 0 1 15.9,0" fill="none" stroke="#a08050" stroke-width="2" opacity="0.5"/>
+          <path d="M 12.5,0 A 15 11 45 0 1 -12.5,0 A 15 11 45 0 1 12.5,0" fill="none" stroke="#f0d888" stroke-width="3.8" opacity="0.85"/>
+        </g>
+        <g class="saturn-spin"><image href="../res/img/svg/6-saturn.svg" x="-8" y="-8" width="16" height="16"/></g>
+        <circle r="7" fill="url(#planet-shadow)"/>
+        <!-- Saturn rings: front half (in front of planet) -->
+        <g clip-path="url(#saturn-ring-front)">
+          <path d="M 15.9,0 A 19 14 45 0 1 -15.9,0 A 19 14 45 0 1 15.9,0" fill="none" stroke="#a08050" stroke-width="2" opacity="0.5"/>
+          <path d="M 12.5,0 A 15 11 45 0 1 -12.5,0 A 15 11 45 0 1 12.5,0" fill="none" stroke="#f0d888" stroke-width="3.8" opacity="0.85"/>
+        </g>
+      </g>
+      <!-- Titan (r=16px) -->
+      <circle r="16" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <g class="titan-rot"><circle cx="16" fill="#d4a44e" r="2"/></g>
+      <g class="saturn-unspin"><text x="0" y="-16" class="planet-label">Saturn</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== URANUS (r=407.8, e=0.047, offset=19.0,-3.0) ====== -->
+    <g transform="translate(19.0,-3.0)"><g class="uranus-rot">
+      <circle r="407.8" fill="none" stroke="url(#trail-uranus)" stroke-width="2.5" stroke-dasharray="512.0 2048.0" stroke-dashoffset="512.0" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(407.8,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="uranus-spin"><image href="../res/img/svg/7-uranus.svg" x="-8" y="-8" width="16" height="16"/></g>
+        <circle r="7.2" fill="url(#planet-shadow)"/>
+      </g>
+      <g class="uranus-unspin"><text x="0" y="-12" class="planet-label">Uranus</text></g>
+      </g>
+    </g></g>
+
+    <!-- ====== NEPTUNE (r=460, e=0.009, offset=-2.8,-2.8) ====== -->
+    <g transform="translate(-2.8,-2.8)"><g class="neptune-rot">
+      <circle r="460" fill="none" stroke="url(#trail-neptune)" stroke-width="2.5" stroke-dasharray="577.3 2309.1" stroke-dashoffset="577.3" stroke-linecap="round"/>
+      <g class="planet-group" transform="translate(460,0)">
+      <circle r="20" class="hover-target" fill="none"/>
+      <g class="planet-body">
+        <g class="neptune-spin"><image href="../res/img/svg/8-neptune.svg" x="-7" y="-7" width="14" height="14"/></g>
+        <circle r="6.3" fill="url(#planet-shadow)"/>
+      </g>
+      <!-- Triton (retrograde, r=11px) -->
+      <circle r="11" fill="none" stroke="#555" stroke-width="0.5" opacity="0.6"/>
+      <!-- <g class="triton-rot"><circle cx="11" fill="#a8c8d8" r="1.5"/></g> -->
+      <g class="neptune-unspin"><text x="0" y="-12" class="planet-label">Neptune</text></g>
+      </g>
+    </g></g>
+  </g><!-- end solar system group -->
+
+  <!-- Timeline moved to HTML -->
+
+  <!-- ==================== SCALES (log + timeline) ==================== -->
+  <!-- Group origin = Sun = SVG center x=480.
+       2100 tick aligns with Sun (x=0), 2200 aligns with Neptune (x=460). Scale = 4.6px/yr. -->
+  <g class="distance-scale" transform="translate(480, 820)">
+    <!-- Semi-transparent background (covers timeline left-extension + log scale) -->
+    <rect x="-470" y="-18" width="942" height="98" rx="6"
+          fill="#08091a" fill-opacity="0.72" stroke="#223" stroke-width="0.5"/>
+
+    <!-- ── LOG SCALE: static fallback at default s=1; JS regenerates via updateOrbitalScale() ── -->
+    <g id="log-scale-bar">
+    <line x1="0" y1="0" x2="460" y2="0" stroke="#555" stroke-width="1"/>
+    <line x1="0"   y1="-5" x2="0"   y2="5" stroke="#555" stroke-width="1"/>
+    <text x="0"   y="16" class="scale-text">☉</text>
+    <line x1="35"  y1="-3" x2="35"  y2="3" stroke="#555" stroke-width="0.6"/>
+    <line x1="93"  y1="-5" x2="93"  y2="5" stroke="#666" stroke-width="1"/>
+    <text x="93"  y="16" class="scale-text">1 AU</text>
+    <line x1="248" y1="-5" x2="248" y2="5" stroke="#666" stroke-width="1"/>
+    <text x="248" y="16" class="scale-text">5</text>
+    <line x1="316" y1="-5" x2="316" y2="5" stroke="#666" stroke-width="1"/>
+    <text x="316" y="16" class="scale-text">10</text>
+    <line x1="403" y1="-4" x2="403" y2="4" stroke="#555" stroke-width="0.8"/>
+    <text x="403" y="16" class="scale-text">20</text>
+    <line x1="460" y1="-5" x2="460" y2="5" stroke="#666" stroke-width="1"/>
+    <text x="460" y="16" class="scale-text">30</text>
+    <text x="0" y="34" class="scale-title">Distance from Sun (AU, log scale)</text>
+    </g><!-- end #log-scale-bar -->
+
+    <!-- ── TIMELINE (2000–2200, 4.6px/yr, 2100=x=0, 2200=x=460) ── -->
+    <g transform="translate(-460, 60)">
+      <line x1="0" y1="0" x2="920" y2="0" stroke="#444" stroke-width="1"/>
+      <!-- Major ticks every 10 yr (46px) -->
+      <line x1="0"   y1="-5" x2="0"   y2="5" stroke="#555" stroke-width="1"/><text x="0"   y="15" class="scale-text">2000</text>
+      <line x1="46"  y1="-5" x2="46"  y2="5" stroke="#555" stroke-width="1"/><text x="46"  y="15" class="scale-text">2010</text>
+      <line x1="92"  y1="-5" x2="92"  y2="5" stroke="#555" stroke-width="1"/><text x="92"  y="15" class="scale-text">2020</text>
+      <line x1="138" y1="-5" x2="138" y2="5" stroke="#555" stroke-width="1"/><text x="138" y="15" class="scale-text">2030</text>
+      <line x1="184" y1="-5" x2="184" y2="5" stroke="#555" stroke-width="1"/><text x="184" y="15" class="scale-text">2040</text>
+      <line x1="230" y1="-5" x2="230" y2="5" stroke="#555" stroke-width="1"/><text x="230" y="15" class="scale-text">2050</text>
+      <line x1="276" y1="-5" x2="276" y2="5" stroke="#555" stroke-width="1"/><text x="276" y="15" class="scale-text">2060</text>
+      <line x1="322" y1="-5" x2="322" y2="5" stroke="#555" stroke-width="1"/><text x="322" y="15" class="scale-text">2070</text>
+      <line x1="368" y1="-5" x2="368" y2="5" stroke="#555" stroke-width="1"/><text x="368" y="15" class="scale-text">2080</text>
+      <line x1="414" y1="-5" x2="414" y2="5" stroke="#555" stroke-width="1"/><text x="414" y="15" class="scale-text">2090</text>
+      <line x1="460" y1="-6" x2="460" y2="6" stroke="#888" stroke-width="1.2"/><text x="460" y="15" class="scale-text" style="fill:#aaa">2100</text>
+      <line x1="506" y1="-5" x2="506" y2="5" stroke="#555" stroke-width="1"/><text x="506" y="15" class="scale-text">2110</text>
+      <line x1="552" y1="-5" x2="552" y2="5" stroke="#555" stroke-width="1"/><text x="552" y="15" class="scale-text">2120</text>
+      <line x1="598" y1="-5" x2="598" y2="5" stroke="#555" stroke-width="1"/><text x="598" y="15" class="scale-text">2130</text>
+      <line x1="644" y1="-5" x2="644" y2="5" stroke="#555" stroke-width="1"/><text x="644" y="15" class="scale-text">2140</text>
+      <line x1="690" y1="-5" x2="690" y2="5" stroke="#555" stroke-width="1"/><text x="690" y="15" class="scale-text">2150</text>
+      <line x1="736" y1="-5" x2="736" y2="5" stroke="#555" stroke-width="1"/><text x="736" y="15" class="scale-text">2160</text>
+      <line x1="782" y1="-5" x2="782" y2="5" stroke="#555" stroke-width="1"/><text x="782" y="15" class="scale-text">2170</text>
+      <line x1="828" y1="-5" x2="828" y2="5" stroke="#555" stroke-width="1"/><text x="828" y="15" class="scale-text">2180</text>
+      <line x1="874" y1="-5" x2="874" y2="5" stroke="#555" stroke-width="1"/><text x="874" y="15" class="scale-text">2190</text>
+      <line x1="920" y1="-5" x2="920" y2="5" stroke="#555" stroke-width="1"/><text x="920" y="15" class="scale-text">2200</text>
+      <!-- Minor ticks every 5 yr (23px) -->
+      <line x1="23"  y1="-3" x2="23"  y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="69"  y1="-3" x2="69"  y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="115" y1="-3" x2="115" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="161" y1="-3" x2="161" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="207" y1="-3" x2="207" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="253" y1="-3" x2="253" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="299" y1="-3" x2="299" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="345" y1="-3" x2="345" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="391" y1="-3" x2="391" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="437" y1="-3" x2="437" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="483" y1="-3" x2="483" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="529" y1="-3" x2="529" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="575" y1="-3" x2="575" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="621" y1="-3" x2="621" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="667" y1="-3" x2="667" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="713" y1="-3" x2="713" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="759" y1="-3" x2="759" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="805" y1="-3" x2="805" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="851" y1="-3" x2="851" y2="3" stroke="#444" stroke-width="0.5"/>
+      <line x1="897" y1="-3" x2="897" y2="3" stroke="#444" stroke-width="0.5"/>
+      <!-- Animated marker (translateX(0)=year 2000, translateX(920)=year 2200) -->
+      <g class="timeline-marker">
+        <line x1="0" y1="-7" x2="0" y2="7" stroke="#ff6644" stroke-width="1.5"/>
+      </g>
+      <text x="460" y="35" class="scale-title">Timeline (years)</text>
+    </g><!-- end timeline -->
+  </g><!-- end .distance-scale -->
+
+  <script type="text/javascript">
+    // ── Orbit scale data: eccentricity fractions cx_f = cx_px/r_px ─────────────
+    var ORBIT_DATA = [
+      { cls:'mercury', au: 0.387,  cx_f:-0.04531, cy_f:-0.20000 },
+      { cls:'venus',   au: 0.723,  cx_f: 0.00421, cy_f:-0.00526 },
+      { cls:'earth',   au: 1.000,  cx_f: 0.00348, cy_f:-0.01652 },
+      { cls:'mars',    au: 1.524,  cx_f:-0.08571, cy_f: 0.03810  },
+      { cls:'jupiter', au: 5.203,  cx_f:-0.04695, cy_f:-0.01260 },
+      { cls:'saturn',  au: 9.537,  cx_f: 0.00213, cy_f:-0.05396 },
+      { cls:'uranus',  au:19.191,  cx_f: 0.04657, cy_f:-0.00735 },
+      { cls:'neptune', au:30.070,  cx_f:-0.00609, cy_f:-0.00609 },
+    ];
+
+    // updateOrbitScale(svgEl, offset_px, exponent, usePower)
+    // Mercury-anchored log scale:
+    //   r = px_min + (px_max-px_min)×[ln(1+k·au)-ln(1+k·HG)] / [ln(1+k·NEP)-ln(1+k·HG)]
+    function updateOrbitScale(svgEl, px_min, px_max, exponent) {
+      var HG = 0.387, MAX_AU = 30.07;
+      function logPx(au) {
+        if (exponent &lt;= 0) return px_min + (px_max - px_min) * (au - HG) / (MAX_AU - HG);
+        function L(x) { return Math.log(1 + exponent * x); }
+        return px_min + (px_max - px_min) * (L(au) - L(HG)) / (L(MAX_AU) - L(HG));
+      }
+      function rd(v) { return Math.round(v * 10) / 10; }
+      var ocs = svgEl.querySelectorAll('.orbit-circle');
+
+      ORBIT_DATA.forEach(function(p, i) {
+        var r = rd(logPx(p.au)), cx = rd(p.cx_f * r), cy = rd(p.cy_f * r);
+        var oc = ocs[i];
+        if (oc) { oc.setAttribute('r', r); oc.setAttribute('cx', cx); oc.setAttribute('cy', cy); }
+
+        var rotG = svgEl.querySelector('.' + p.cls + '-rot:not(.clock-hand)');
+        if (!rotG) return;
+        rotG.parentElement.setAttribute('transform', 'translate(' + cx + ',' + cy + ')');
+
+        var trail = rotG.querySelector('circle');
+        if (trail) {
+          trail.setAttribute('r', r);
+          var arc = rd(2 * Math.PI * r * 0.2), gap = rd(2 * Math.PI * r * 0.8);
+          trail.setAttribute('stroke-dasharray', arc + ' ' + gap);
+          trail.setAttribute('stroke-dashoffset', arc);
+        }
+        var pg = rotG.querySelector('.planet-group');
+        if (pg) pg.setAttribute('transform', 'translate(' + r + ',0)');
+      });
+
+      // Update pivot translates for clock hands and dial rings
+      [{ sel:'.clock-hand.earth-rot',   cls:'earth'   },
+       { sel:'.clock-hand.jupiter-rot', cls:'jupiter' },
+       { sel:'.hour-dial-rot',          cls:'jupiter' },
+       { sel:'.week-dial-rot',          cls:'neptune' }]
+      .forEach(function(pv) {
+        var el = svgEl.querySelector(pv.sel); if (!el) return;
+        var d = ORBIT_DATA.filter(function(p) { return p.cls === pv.cls; })[0];
+        var r = rd(logPx(d.au)), cx = rd(d.cx_f * r), cy = rd(d.cy_f * r);
+        el.parentElement.setAttribute('transform', 'translate(' + cx + ',' + cy + ')');
+      });
+
+      // Scale clock-symbol groups to match the current orbit radius.
+      // origR = radius at which the SVG coords were authored.
+      [{ id:'hour-symbols', cls:'jupiter', origR:260.8 },
+       { id:'week-symbols', cls:'neptune', origR:460   },
+       { id:'min-symbols',  cls:'earth',   origR:102.4 }]
+      .forEach(function(cs) {
+        var el = svgEl.querySelector('#' + cs.id); if (!el) return;
+        var d = ORBIT_DATA.filter(function(p) { return p.cls === cs.cls; })[0];
+        var s = logPx(d.au) / cs.origR;
+        el.setAttribute('transform', 'scale(' + (Math.round(s * 1000) / 1000) + ')');
+      });
+
+      // Regenerate log scale bar
+      var bar = svgEl.querySelector('#log-scale-bar'); if (!bar) return;
+      var NS = 'http://www.w3.org/2000/svg'; bar.innerHTML = '';
+      var maxR = rd(logPx(MAX_AU));
+      function mkEl(tag, a) {
+        var e = document.createElementNS(NS, tag);
+        Object.keys(a).forEach(function(k) { e.setAttribute(k, a[k]); });
+        return e;
+      }
+      bar.appendChild(mkEl('line', {x1:0,y1:0,x2:maxR,y2:0,stroke:'#555','stroke-width':1}));
+      [[0,'\u2609',true],[0.387,null,false],[1,'1 AU',true],[5,'5',true],
+       [10,'10',true],[20,'20',false],[30.07,'30',true]].forEach(function(t) {
+        var xp = t[0] === 0 ? 0 : rd(logPx(t[0]));
+        bar.appendChild(mkEl('line', {x1:xp,y1:t[2]?-5:-3,x2:xp,y2:t[2]?5:3,
+          stroke:t[2]?'#666':'#555','stroke-width':t[2]?1:0.6}));
+        if (t[1]) { var tx=document.createElementNS(NS,'text'); tx.setAttribute('x',xp); tx.setAttribute('y',16); tx.setAttribute('class','scale-text'); tx.textContent=t[1]; bar.appendChild(tx); }
+      });
+      var ttl=document.createElementNS(NS,'text'); ttl.setAttribute('x',0); ttl.setAttribute('y',34); ttl.setAttribute('class','scale-title'); ttl.textContent='Distance from Sun (AU)'; bar.appendChild(ttl);
+    }
+
+    // ── Preference persistence ─────────────────────────────────────────────
+    var PREFS_KEY = 'solarsys-prefs';
+    var DEFAULTS  = { px_min: 40, exponent: 2.0, fontSize: 11 };
+
+    function loadPrefs() {
+      try {
+        var raw = localStorage.getItem(PREFS_KEY);
+        if (!raw) return Object.assign({}, DEFAULTS);
+        var p = JSON.parse(raw);
+        return {
+          px_min:   typeof p.px_min   === 'number' ? p.px_min   : DEFAULTS.px_min,
+          exponent: typeof p.exponent === 'number' ? p.exponent : DEFAULTS.exponent,
+          fontSize: typeof p.fontSize === 'number' ? p.fontSize : DEFAULTS.fontSize,
+        };
+      } catch(e) { return Object.assign({}, DEFAULTS); }
+    }
+
+    function savePrefs(px_min, exponent, fontSize) {
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify(
+          { px_min: px_min, exponent: exponent, fontSize: fontSize }
+        ));
+      } catch(e) {}
+    }
+
+    function applyPrefs(svg, prefs) {
+      svg.style.setProperty('--clock-font-size', prefs.fontSize + 'px');
+      updateOrbitScale(svg, prefs.px_min, 460, prefs.exponent);
+    }
+
+    // Wall-clock mode: 1 hour = 1 year, planets synced to 12h time
+    (function() {
+      var svg = document.documentElement;
+      svg.classList.add('js-active');
+      svg.style.setProperty('--t', '3600');
+      var now = new Date();
+      var h24 = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600;
+      svg.style.setProperty('--offset', (8.625 + h24 % 12).toString());
+
+      svg.querySelectorAll('.planet-group').forEach(function(p) {
+        p.addEventListener('mouseenter', function() { svg.classList.add('planet-hovered'); });
+        p.addEventListener('mouseleave', function() { svg.classList.remove('planet-hovered'); });
+      });
+
+      applyPrefs(svg, loadPrefs());
+    })();
+  </script>
+
+</svg>
