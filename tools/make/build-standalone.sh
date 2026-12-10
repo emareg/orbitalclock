@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # build-standalone.sh
-# Produces build/solar-system-standalone.html, a single self-contained file that
+# Produces docs/index.html, a single self-contained file that
 # works when opened directly from the file system (file:// protocol) without a
 # web server. All planet SVG sprites are inlined as base64 data URIs.
 # Bash counterpart of build-standalone.ps1.
 #
 # Usage:  ./tools/make/build-standalone.sh   (or: make build)
-# Output: build/solar-system-standalone.html
+# Output: docs/index.html (e.g. for GitHub Pages)
 
 set -euo pipefail
 # Bash 5.2+: keep "&" literal in ${var//pattern/replacement}
@@ -18,7 +18,7 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 svg_path=$root/src/solar-system.svg
 html_path=$root/src/solar-system.html
 sprite_dir=$root/res/img/svg
-out_path=$root/build/solar-system-standalone.html
+out_path=$root/docs/index.html
 bom=$'\xef\xbb\xbf'
 
 # Read a whole file into the named variable, keeping trailing newlines, without BOM

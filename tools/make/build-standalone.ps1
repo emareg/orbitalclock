@@ -1,17 +1,17 @@
 # build-standalone.ps1
-# Produces solar-system-standalone.html — a single self-contained file that works
+# Produces docs\index.html — a single self-contained file that works
 # when opened directly from the file system (file:// protocol) without a web server.
 # All planet SVG sprites are inlined as base64 data URIs so no external files are needed.
 #
 # Usage:  .\tools\make\build-standalone.ps1   (or: make build)
-# Output: build\solar-system-standalone.html
+# Output: docs\index.html (e.g. for GitHub Pages)
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 $svgPath  = Join-Path $root 'src\solar-system.svg'
 $htmlPath = Join-Path $root 'src\solar-system.html'
-$outPath  = Join-Path $root 'build\solar-system-standalone.html'
+$outPath  = Join-Path $root 'docs\index.html'
 
 $svgText  = Get-Content $svgPath  -Raw -Encoding UTF8
 $htmlText = Get-Content $htmlPath -Raw -Encoding UTF8

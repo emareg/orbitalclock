@@ -34,11 +34,11 @@ src/planets.js                     Planet data (circular-orbit model), not used 
 src/stars.svg                      Star background fragment, not used yet
 res/img/svg/                       Planet sprites (1-mercury to 8-neptune)
 res/img/preview.png                Screenshot for this README
-build/solar-system-standalone.html Generated single-file version
 tools/make/build-standalone.sh     Build script (bash)
 tools/make/build-standalone.ps1    Build script (PowerShell)
-docs/PROMPTS.md                    Design prompts
-pocs/solar-system-v1.svg           Earlier prototype
+docs/index.html                    Generated single-file version
+lab/PROMPTS.md                     Design prompts
+lab/solar-system-v1.svg            Earlier prototype
 Makefile                           `make build`, `make serve`
 ```
 
@@ -64,7 +64,7 @@ Makefile                           `make build`, `make serve`
 
 ## How to Run
 
-Open `build/solar-system-standalone.html` in a modern browser (Chrome, Edge, Firefox). It is a single file and needs no server.
+Open `docs/index.html` in a modern browser (Chrome, Edge, Firefox). It is a single file and needs no server.
 
 For development, `src/solar-system.html` loads the SVG via `fetch()`, so it needs a local HTTP server started in the repo root:
 
@@ -82,7 +82,7 @@ Then open `http://localhost:8080/src/solar-system.html`. Use `make serve PORT=90
 make build
 ```
 
-This runs `tools/make/build-standalone.sh`, which needs bash and `base64`. Without `make`, run the script directly.
+This runs `tools/make/build-standalone.sh`, which needs bash and `base64`. Without `make`, run the script directly. It writes `docs/index.html`, which can be published with GitHub Pages (source: `docs/` folder).
 
 `tools/make/build-standalone.ps1` produces the same output with [PowerShell 7](https://learn.microsoft.com/powershell/scripting/install/installing-powershell): run `make build-ps`, or `make build-ps POWERSHELL=/path/to/pwsh` for a different executable.
 

@@ -2,7 +2,7 @@
 
 PORT ?= 8080
 
-# Self-contained HTML in build/
+# Self-contained HTML in docs/index.html
 build:
 	bash tools/make/build-standalone.sh
 
